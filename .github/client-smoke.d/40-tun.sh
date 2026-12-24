@@ -780,10 +780,12 @@ got=$(sudo jq -c '[.outbounds[] | .streamSettings.sockopt.mark] | unique' "${run
 # by its path, its folder and its name, and Python on an IPv6 socket to an IPv4
 # address, as Java's are. busybox's wget, which no rule names, takes the default
 # way. A rule may match nothing for a minute after Xray starts.
-refuses() { # <line for block_rules> <message, which the line ends>
-  local out
+refuses() { # <line for block_rules> <message, which the line ends>: and nothing changes
+  local out was
+  was=$(sudo morzer config get block_rules)
   ! out=$(printf '%s\n' "$1" | sudo morzer config set --set-file block_rules=- 2>&1) || die "block_rules took $1"
   grep -qF -- "$2$1" <<<"${out}" || die "the refusal of $1 does not say why: ${out}"
+  [ "$(sudo morzer config get block_rules)" = "${was}" ] || die "the refused $1 changed block_rules"
 }
 refuses PROCESS-NAME,curl 'app rules need the tun and apps profiles on Linux: '
 ! out=$(sudo morzer config set installation.profile=apps 2>&1) || die "the apps profile was taken without tun"
@@ -833,11 +835,16 @@ printf 'PROCESS-PATH,/usr/bin/curl\nPROCESS-NAME,%s\n' "${python##*/}" | sudo mo
 takes curl http://tun-target.test:8080/sub none '[block-1] so taking detour [block]'
 takes python http://tun-target.test:8080/sub none '[block-2] so taking detour [block]'
 takes wget http://tun-target.test:8080/sub 200 '[default] so taking detour [dotdash-'
-printf 'AND,((PROCESS-PATH,/usr/bin/),(DOMAIN,tun-target.test))\n' | sudo morzer config set --set-file block_rules=- >/dev/null \
-  || die "under tun,apps, an AND rule naming a folder was refused"
+printf 'PROCESS-PATH,/usr/bin/\n' | sudo morzer config set --set-file block_rules=- >/dev/null \
+  || die "under tun,apps, a block rule naming a folder was refused"
+takes curl http://tun-target.test:8080/sub none '[block-1] so taking detour [block]'
+takes wget http://tun-target.test:8080/sub 200 '[default] so taking detour [dotdash-'
+printf 'AND,((PROCESS-NAME,curl),(DOMAIN,tun-target.test))\n' | sudo morzer config set --set-file block_rules=- >/dev/null \
+  || die "under tun,apps, an AND rule naming a program was refused"
 printf 'DOMAIN,www.gstatic.com\nPROCESS-NAME,curl\n' | sudo morzer config set --set-file direct_rules=- >/dev/null \
   || die "under tun,apps, a direct rule naming a program was refused"
 takes curl http://tun-target.test:8080/sub none '[block-1] so taking detour [block]'
+takes python http://tun-target.test:8080/sub 200 '[default] so taking detour [dotdash-'
 sudo docker stop client-rig-tun-server >/dev/null
 takes curl http://cp.cloudflare.com/generate_204 204 '[direct-2] so taking detour [direct]'
 takes wget http://cp.cloudflare.com/generate_204 none '[default] so taking detour [dotdash-'

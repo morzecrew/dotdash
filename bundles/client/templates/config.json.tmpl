@@ -89,8 +89,8 @@ neither type can give. */}}
 {{- end -}}
 {{- $tun := has "tun" .Profiles -}}
 {{- /* apps alone would take a client under tun out of its tunnel, so it is
-refused. Beside openflux, which morzer's render check combines with it, it does
-nothing: Xray isn't root there. */ -}}
+refused. Beside openflux it isn't, as morzer's render check combines the two:
+app rules stay refused there, as Xray isn't root and can read no program. */ -}}
 {{- $mode := "none" }}{{ if has "apps" .Profiles }}{{ if $tun }}{{ $mode = "apps" }}{{ else if not (has "openflux" .Profiles) }}{{ required "the apps profile needs tun: installation.profile=tun,apps" "" }}{{ end }}{{ end -}}
 {{- $lan := ne (default "127.0.0.1" .Parameters.listen) "127.0.0.1" -}}
 {{- $probe := required "set probe_url" .Parameters.probe_url -}}

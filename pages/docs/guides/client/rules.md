@@ -86,8 +86,9 @@ AND,((PROCESS-NAME,curl.exe),(DOMAIN-SUFFIX,github.com))
   file name, wherever it is. Both tell upper case from lower. There is no
   matching by signature, bundle ID or regular expression.
 - **A script** runs as its interpreter: name that, not the script. It may
-  have another name than you call it by: Homebrew's `python3` runs as
-  `Python`, and `/bin/sh` as `/bin/bash`.
+  have another name than you call it by. On a Mac, Homebrew's `python3` runs as
+  `Python`, and `/bin/sh` as `/bin/bash`. On Linux, `python3` runs as
+  `python3.13` or the like, and on Debian and Ubuntu `/bin/sh` as `/usr/bin/dash`.
 
 ### On Linux: the `apps` profile
 
@@ -102,11 +103,12 @@ sudo morzer config set installation.profile=tun,apps
     With `apps`, Xray can read and control every process on the machine.
     Someone who takes over Xray is then root on it, as on a Mac, where Xray
     always is. Without the profile, they are root in a container with the
-    machine's network. Turn it on only for rules you need.
+    machine's network. Turn it on only for rules you need. In Docker's terms, it
+    is `pid: host`, `SYS_PTRACE` and `apparmor=unconfined`.
 
-`apps` alone is refused, as it would take the machine out of `tun`. To turn it
-off, take the rules that name a program out first, then set
-`installation.profile=tun`.
+`apps` alone is refused, as it would take the machine out of `tun`, and with
+[`openflux`](openflux.md) it brings no app rules. To turn it off, take the rules
+that name a program out first, then set `installation.profile=tun`.
 
 ### Find a program's path
 
@@ -156,8 +158,9 @@ fsutil hardlink list (Get-Process -Id <pid>).Path
 - **The first minute.** Under `tun`, for up to a minute after the client starts
   or restarts, as it does when you change a setting, it may not find programs
   yet, and these rules match nothing.
-- **Only this computer's own programs.** A device that uses its proxy port, or
-  a container or virtual machine on it, can't be matched by its program.
+- **Only this computer's own programs.** A device that uses its proxy port, a
+  virtual machine on it, or a container with a network of its own can't be
+  matched by its program.
 - **A direct rule still needs the client.** It stops when the client does, and
   a kill switch then blocks the program too. Only `bypass` goes around that:
   [on Linux](tun.md#around-dotdash) for a whole user,
