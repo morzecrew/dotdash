@@ -1461,6 +1461,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#on-linux-the-apps-profile" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        On Linux: the <code>apps</code> profile
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#find-a-programs-path" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2247,6 +2258,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#on-linux-the-apps-profile" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        On Linux: the <code>apps</code> profile
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#find-a-programs-path" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2491,7 +2513,7 @@ IP-CIDR,192.168.0.0/16
 </tr>
 <tr>
 <td><code>PROCESS-NAME,&lt;file name&gt;</code></td>
-<td>connections of <a href="#rules-for-a-program">a program</a> with that file name, on a Mac, and on Windows under <code>tun</code></td>
+<td>connections of <a href="#rules-for-a-program">a program</a> with that file name, on a Mac, on Windows under <code>tun</code>, and on Linux under <code>tun</code> with <code>apps</code></td>
 </tr>
 <tr>
 <td><code>PROCESS-PATH,&lt;path&gt;</code></td>
@@ -2519,9 +2541,9 @@ DST-PORT,22
 </ul>
 <h2 id="rules-for-a-program">Rules for a program<a class="headerlink" href="#rules-for-a-program" title="Permanent link">&para;</a></h2>
 <p>A rule can name the program that makes the connection: on a Mac, as a proxy
-port and under <code>tun</code>, and on Windows under <code>tun</code>. Linux doesn't take these
-rules yet, nor does Windows as a proxy port alone: there the line is refused,
-and nothing changes.</p>
+port and under <code>tun</code>, on Windows under <code>tun</code>, and on Linux under <code>tun</code> with
+<a href="#on-linux-the-apps-profile">the <code>apps</code> profile</a>. Anywhere else the line is
+refused, and nothing changes.</p>
 <div class="highlight"><pre><span></span><code># direct_rules: Firefox, SSH, and curl to GitHub alone
 PROCESS-PATH,/Applications/Firefox.app/
 PROCESS-NAME,ssh
@@ -2542,15 +2564,38 @@ AND,((PROCESS-NAME,curl.exe),(DOMAIN-SUFFIX,github.com))
   file name, wherever it is. Both tell upper case from lower. There is no
   matching by signature, bundle ID or regular expression.</li>
 <li><strong>A script</strong> runs as its interpreter: name that, not the script. It may
-  have another name than you call it by: Homebrew's <code>python3</code> runs as
-  <code>Python</code>, and <code>/bin/sh</code> as <code>/bin/bash</code>.</li>
+  have another name than you call it by. On a Mac, Homebrew's <code>python3</code> runs as
+  <code>Python</code>, and <code>/bin/sh</code> as <code>/bin/bash</code>. On Linux, <code>python3</code> runs as
+  <code>python3.13</code> or the like, and on Debian and Ubuntu <code>/bin/sh</code> as <code>/usr/bin/dash</code>.</li>
 </ul>
+<h3 id="on-linux-the-apps-profile">On Linux: the <code>apps</code> profile<a class="headerlink" href="#on-linux-the-apps-profile" title="Permanent link">&para;</a></h3>
+<p>On Linux, Xray runs in a container and sees no program outside it. The <code>apps</code>
+profile, beside <code>tun</code>, lets it see them all:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span>installation.profile<span class="o">=</span>tun,apps
+</code></pre></div>
+<div class="admonition warning">
+<p class="admonition-title">What it gives Xray</p>
+<p>With <code>apps</code>, Xray can read and control every process on the machine.
+Someone who takes over Xray is then root on it, as on a Mac, where Xray
+always is. Without the profile, they are root in a container with the
+machine's network. Turn it on only for rules you need. In Docker's terms, it
+is <code>pid: host</code>, <code>SYS_PTRACE</code> and <code>apparmor=unconfined</code>.</p>
+</div>
+<p><code>apps</code> alone is refused, as it would take the machine out of <code>tun</code>, and with
+<a href="../openflux/"><code>openflux</code></a> it brings no app rules. To turn it off, take the rules
+that name a program out first, then set <code>installation.profile=tun</code>.</p>
 <h3 id="find-a-programs-path">Find a program's path<a class="headerlink" href="#find-a-programs-path" title="Permanent link">&para;</a></h3>
 <p>Take the program's PID from its connections, then ask for its file.</p>
 <p>On a Mac, the first file listed is the program:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>lsof<span class="w"> </span>-nP<span class="w"> </span>-iTCP<span class="w"> </span>-sTCP:ESTABLISHED
 sudo<span class="w"> </span>lsof<span class="w"> </span>-a<span class="w"> </span>-p<span class="w"> </span>&lt;pid&gt;<span class="w"> </span>-d<span class="w"> </span>txt
 </code></pre></div>
+<p>On Linux:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>ss<span class="w"> </span>-tnp
+sudo<span class="w"> </span>readlink<span class="w"> </span>/proc/&lt;pid&gt;/exe
+</code></pre></div>
+<p>A path that ends in <code>(deleted)</code> is a program that was updated while it runs:
+restart it, or name its folder.</p>
 <p>On Windows, in PowerShell as administrator:</p>
 <div class="highlight"><pre><span></span><code><span class="nb">Get-NetTCPConnection</span> <span class="n">-State</span> <span class="n">Established</span> <span class="p">|</span>
   <span class="nb">Format-Table</span> <span class="n">RemoteAddress</span><span class="p">,</span> <span class="n">RemotePort</span><span class="p">,</span> <span class="n">OwningProcess</span><span class="p">,</span> <span class="p">@{</span><span class="n">n</span><span class="p">=</span><span class="s1">'Name'</span><span class="p">;</span> <span class="n">e</span><span class="p">={(</span><span class="nb">Get-Process</span> <span class="n">-Id</span> <span class="nv">$_</span><span class="p">.</span><span class="n">OwningProcess</span><span class="p">).</span><span class="n">Name</span><span class="p">}}</span>
@@ -2576,14 +2621,16 @@ sudo<span class="w"> </span>lsof<span class="w"> </span>-a<span class="w"> </spa
 <li><strong>The first minute.</strong> Under <code>tun</code>, for up to a minute after the client starts
   or restarts, as it does when you change a setting, it may not find programs
   yet, and these rules match nothing.</li>
-<li><strong>Only this computer's own programs.</strong> A device that uses its proxy port, or
-  a container or virtual machine on it, can't be matched by its program.</li>
+<li><strong>Only this computer's own programs.</strong> A device that uses its proxy port, a
+  virtual machine on it, or a container with a network of its own can't be
+  matched by its program.</li>
 <li><strong>A direct rule still needs the client.</strong> It stops when the client does, and
   a kill switch then blocks the program too. Only <code>bypass</code> goes around that:
+  <a href="../tun/#around-dotdash">on Linux</a> for a whole user,
   <a href="../mac/#a-mesh-vpn">on a Mac</a> for a whole group, and
   <a href="../windows/#a-mesh-vpn">on Windows</a> for one program, by <code>app:</code> and its path.</li>
-<li><strong>On Windows, <code>tun</code> stays while one is set.</strong> Take the rule out before you
-  leave the profile, or the change is refused.</li>
+<li><strong>On Windows and Linux, the profile stays while one is set.</strong> Take the rule
+  out before you leave <code>tun</code> or <code>apps</code>, or the change is refused.</li>
 <li><strong>Name lookups are the system's</strong>, not the program's. The rule takes the
   connection that follows.</li>
 <li><strong>Each line costs a search</strong> through the computer's programs for every new
