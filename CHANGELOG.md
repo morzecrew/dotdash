@@ -7,13 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.43.0] - 2026-12-25
+
 ### Added
 
 - **Client:** on Linux under `tun`, a rule can name a program, by `PROCESS-NAME` or `PROCESS-PATH`, with the new `apps` profile (`installation.profile=tun,apps`). It lets Xray see every process on the machine, so it is off by default.
-
-### Fixed
-
-- **Client:** under `tun`, the clock no longer drifts where port 123 is blocked past the server. Time requests to well-known time servers go directly, on Linux, a Mac and Windows. Your own rules come first.
 
 ### Changed
 
@@ -22,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Relay:** deleting a device that is connected cuts that device alone. The relay used to restart Xray for it, which dropped every device's connections.
 
 - **Relay:** Xray keeps the addresses devices connect from in memory only under the `device-addresses` profile, where it kept them on every relay.
+
+### Fixed
+
+- **Client:** under `tun`, the clock no longer drifts where port 123 is blocked past the server. Time requests to well-known time servers go directly, on Linux, a Mac and Windows. Your own rules come first.
 
 ## [0.42.0] - 2026-12-24
 
@@ -1657,7 +1659,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `scripts/bootstrap.sh` prepares a fresh Debian or Ubuntu server: Docker, sops, age and morzer, unattended security updates, and SSH with keys only once an authorized key exists.
 
-[Unreleased]: https://github.com/morzecrew/dotdash/compare/v0.42.0...HEAD
+[Unreleased]: https://github.com/morzecrew/dotdash/compare/v0.43.0...HEAD
+[0.43.0]: https://github.com/morzecrew/dotdash/compare/v0.42.0...v0.43.0
 [0.42.0]: https://github.com/morzecrew/dotdash/compare/v0.41.0...v0.42.0
 [0.41.0]: https://github.com/morzecrew/dotdash/compare/v0.40.0...v0.41.0
 [0.40.0]: https://github.com/morzecrew/dotdash/compare/v0.39.0...v0.40.0
