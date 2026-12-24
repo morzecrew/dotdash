@@ -51,7 +51,7 @@ administrator**. Open a new one after installing morzer, so it finds
 
 ## Install
 
-1. [Add a device on the server](../../get-started/client.md) and print its URL.
+1. [Add a device on the server](../../get-started/client.md#install) and print its URL.
 2. On the PC:
 
     ```powershell

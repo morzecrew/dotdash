@@ -3,6 +3,10 @@
 The proxy port, 7890, serves SOCKS5 and HTTP on `127.0.0.1`. Published on
 the LAN, it asks for the user `dotdash` and the generated `proxy_password`.
 
+These steps are for Linux. The commands that differ on the others are in
+[On a Mac](mac.md#the-proxy-port) and
+[On Windows](windows.md#share-it-with-the-lan).
+
 1. **Find this machine's LAN address.** `192.168.1.10` below stands for it:
 
     ```sh

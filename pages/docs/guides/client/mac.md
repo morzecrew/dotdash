@@ -38,7 +38,7 @@ sudo morzer installation remove --force --confirm <installation id>   # sudo mor
 
 ## Install
 
-1. [Add a device on the server](../../get-started/client.md) and print its URL.
+1. [Add a device on the server](../../get-started/client.md#install) and print its URL.
 2. On the Mac:
 
     ```sh
@@ -108,7 +108,7 @@ Everything else is dropped, DNS to any other server included. So while Xray
 restarts, on a new subscription or after a crash, nothing leaves around
 dotdash. `doctor` checks the rules are in place.
 
-To turn it off and on, as on Linux:
+To turn it off and on:
 
 ```sh
 sudo morzer config set killswitch=off    # traffic leaves directly while Xray is down
