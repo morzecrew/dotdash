@@ -693,6 +693,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#what-each-system-has" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What each system has
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#install" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1343,6 +1354,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../guides/client/tun/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The whole Linux machine
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../guides/client/mac/" class="md-nav__link">
         
   
@@ -1405,33 +1443,6 @@
     
   
   Share the proxy port
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../guides/client/tun/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  The whole machine
 
     
   </span>
@@ -2133,6 +2144,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#what-each-system-has" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What each system has
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#install" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2240,11 +2262,8 @@
 
 <h1 id="install-a-client">Install a client<a class="headerlink" href="#install-a-client" title="Permanent link">&para;</a></h1>
 <p>The <code>dotdash-client</code> bundle (<code>ghcr.io/morzecrew/dotdash/client</code>) runs Xray
-from one device's subscription URL. It sends traffic through dotdash over the
-fastest of that device's links. It runs on a Linux machine, such as a home
-server, a Raspberry Pi or an office VM, in Docker, or natively
-<a href="../../guides/client/mac/">on a Mac</a> and
-<a href="../../guides/client/windows/">on Windows</a>.</p>
+from one device's subscription URL, on Linux, a Mac or Windows. It sends
+traffic through dotdash over the fastest of that device's links.</p>
 <p><img alt="Apps set to a proxy, the machine's own connections, and LAN devices that use it as their gateway all reach Xray, which sends the direct rules around dotdash and everything else through it" src="../../assets/diagrams/client.light.svg#only-light" />
 <img alt="Apps set to a proxy, the machine's own connections, and LAN devices that use it as their gateway all reach Xray, which sends the direct rules around dotdash and everything else through it" src="../../assets/diagrams/client.dark.svg#only-dark" /></p>
 <table>
@@ -2263,24 +2282,84 @@ server, a Raspberry Pi or an office VM, in Docker, or natively
 </tr>
 <tr>
 <td><strong>Whole machine</strong></td>
-<td>every connection on this machine, its containers' too</td>
-<td>the <a href="../../guides/client/tun/"><code>tun</code> profile</a></td>
+<td>every connection on this machine</td>
+<td>the <code>tun</code> profile, on <a href="../../guides/client/tun/">Linux</a>, <a href="../../guides/client/mac/#install">a Mac</a> or <a href="../../guides/client/windows/#the-whole-pc">Windows</a></td>
 </tr>
 <tr>
 <td><strong>LAN gateway</strong></td>
-<td>every device whose gateway is this machine</td>
+<td>every device whose gateway is this machine, on Linux</td>
 <td><a href="../../guides/client/tun/#a-gateway-for-the-lan"><code>tun</code> with <code>gateway=true</code></a></td>
 </tr>
 </tbody>
 </table>
 <p><a href="../../guides/client/rules/">Rules</a> send chosen destinations around dotdash or
-refuse them. With dotdash out of reach, nothing else leaves. The
-<a href="../../guides/client/openflux/"><code>openflux</code> profile</a> adds a fallback over
-OpenFlux.</p>
+refuse them. With dotdash out of reach, nothing else leaves.</p>
+<h2 id="what-each-system-has">What each system has<a class="headerlink" href="#what-each-system-has" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Linux</th>
+<th><a href="../../guides/client/mac/">Mac</a></th>
+<th><a href="../../guides/client/windows/">Windows</a></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Runs on</td>
+<td>amd64 or arm64, such as a home server, a Raspberry Pi or an office VM</td>
+<td>Apple silicon</td>
+<td>Windows 10 1809 or later, or Windows 11, on amd64</td>
+</tr>
+<tr>
+<td>Runs as</td>
+<td>Docker containers</td>
+<td>launchd services</td>
+<td>Windows services</td>
+</tr>
+<tr>
+<td>Disk encryption</td>
+<td>not asked for</td>
+<td>FileVault, unless you <a href="../../guides/client/mac/#without-filevault">go without</a></td>
+<td>BitLocker, unless you <a href="../../guides/client/windows/#without-bitlocker">go without</a></td>
+</tr>
+<tr>
+<td>Proxy port, <a href="../../guides/client/rules/">rules</a></td>
+<td>yes</td>
+<td>yes</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>Whole machine, <a href="../../guides/client/tun/#what-the-kill-switch-guarantees">kill switch</a></td>
+<td>yes</td>
+<td>yes</td>
+<td>yes</td>
+</tr>
+<tr>
+<td><a href="../../guides/client/rules/#rules-for-a-program">Rules for a program</a></td>
+<td>–</td>
+<td>yes</td>
+<td>with the whole machine</td>
+</tr>
+<tr>
+<td><a href="../../guides/client/tun/#a-gateway-for-the-lan">LAN gateway</a></td>
+<td>yes</td>
+<td>–</td>
+<td>–</td>
+</tr>
+<tr>
+<td><a href="../../guides/client/openflux/">OpenFlux fallback</a></td>
+<td>yes</td>
+<td>–</td>
+<td>–</td>
+</tr>
+</tbody>
+</table>
 <h2 id="install">Install<a class="headerlink" href="#install" title="Permanent link">&para;</a></h2>
-<p>Set the client up on a Linux machine and check that it gets out. The machine
-needs Docker, sops, age and morzer
-(<a href="../#what-every-machine-needs"><code>bootstrap.sh</code></a>).</p>
+<p>Two parts: a device on the server, then the client, which here is a Linux
+machine. For the second part on another system, follow
+<a href="../../guides/client/mac/">On a Mac</a> or
+<a href="../../guides/client/windows/">On Windows</a>.</p>
 <ol>
 <li>
 <p><strong>On the server</strong>, with <a href="../../guides/devices/#subscriptions">subscriptions</a>
@@ -2290,7 +2369,8 @@ sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> <
 </code></pre></div>
 </li>
 <li>
-<p><strong>On the client machine:</strong></p>
+<p><strong>On the Linux machine</strong>, once it has Docker, sops, age and morzer
+   (<a href="../#what-every-machine-needs"><code>bootstrap.sh</code></a>):</p>
 <div class="highlight"><pre><span></span><code>morzer<span class="w"> </span>secret<span class="w"> </span>recipients<span class="w"> </span>generate-recovery-key<span class="w"> </span>~/client-recovery.key<span class="w">   </span><span class="c1"># keep it off the machine</span>
 sudo<span class="w"> </span>morzer<span class="w"> </span>init<span class="w"> </span>--release<span class="w"> </span>oci://ghcr.io/morzecrew/dotdash/client:stable<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--recovery-recipient<span class="w"> </span>age1…
@@ -2305,6 +2385,8 @@ sudo<span class="w"> </span>morzer<span class="w"> </span>apply
 </li>
 </ol>
 <p>The port listens on <code>127.0.0.1</code> only.</p>
+<p>The commands below are the same on a Mac. On Windows, leave <code>sudo</code> out and run
+them in PowerShell opened with <strong>Run as administrator</strong>.</p>
 <h2 id="the-subscription">The subscription<a class="headerlink" href="#the-subscription" title="Permanent link">&para;</a></h2>
 <ul>
 <li>The client fetches it through dotdash every <code>subscription_interval</code>
@@ -2315,7 +2397,7 @@ sudo<span class="w"> </span>morzer<span class="w"> </span>apply
   since the last fetch, so links a server changed come back within minutes.
   A link that stays down costs that one fetch. To fetch at once, run
   <code>sudo morzer restart xray</code>.</li>
-<li>Under <a href="../../guides/client/tun/"><code>tun</code></a>, Xray fetches it directly while no
+<li>Under <code>tun</code>, Xray fetches it directly while no
   link answers.</li>
 <li>It takes the outbounds of <code>client-config --full</code> and restarts Xray when
   they change.</li>

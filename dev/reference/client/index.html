@@ -1258,6 +1258,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../guides/client/tun/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The whole Linux machine
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../guides/client/mac/" class="md-nav__link">
         
   
@@ -1320,33 +1347,6 @@
     
   
   Share the proxy port
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../guides/client/tun/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  The whole machine
 
     
   </span>
@@ -2261,7 +2261,10 @@
 
 
 <h1 id="client-reference">Client reference<a class="headerlink" href="#client-reference" title="Permanent link">&para;</a></h1>
-<p>The client's parameters, secrets, tasks and health checks.</p>
+<p>The client's parameters, secrets, tasks and health checks, on Linux, a Mac and
+Windows. Where one is for some of them alone, it says so. On Windows, leave
+<code>sudo</code> out and run <code>morzer</code> in PowerShell opened with <strong>Run as
+administrator</strong>.</p>
 <h2 id="parameters">Parameters<a class="headerlink" href="#parameters" title="Permanent link">&para;</a></h2>
 <p>Set one with <code>sudo morzer config set &lt;name&gt;=&lt;value&gt;</code>. Edit a rules parameter
 with <code>sudo morzer config edit &lt;name&gt;</code>.</p>
@@ -2367,27 +2370,27 @@ with <code>sudo morzer config edit &lt;name&gt;</code>.</p>
 <tr>
 <td><code>dns_server</code></td>
 <td><code>1.1.1.1</code></td>
-<td>under <code>tun</code>, the DNS server asked around dotdash for dotdash's servers, direct rules and LAN names (<a href="../../guides/client/tun/">tun</a>); on Windows, not for dotdash's servers (<a href="../../guides/client/windows/#the-whole-pc">the whole PC</a>)</td>
+<td>under <code>tun</code>, the DNS server asked around dotdash for dotdash's servers, direct rules and LAN names (<a href="../../guides/client/tun/#how-it-works">how it works</a>); on Windows, not for dotdash's servers (<a href="../../guides/client/windows/#the-whole-pc">the whole PC</a>)</td>
 </tr>
 <tr>
 <td><code>gateway</code></td>
 <td><code>false</code></td>
-<td>under <code>tun</code>, this machine is the LAN's gateway (<a href="../../guides/client/tun/#a-gateway-for-the-lan">gateway</a>)</td>
+<td>on Linux under <code>tun</code>, this machine is the LAN's gateway (<a href="../../guides/client/tun/#a-gateway-for-the-lan">gateway</a>)</td>
 </tr>
 <tr>
 <td><code>dns_listen</code></td>
 <td><code>none</code></td>
-<td>under <code>tun</code>, the address and port answering the LAN's DNS, such as <code>192.168.1.10:53</code></td>
+<td>on Linux under <code>tun</code>, the address and port answering the LAN's DNS, such as <code>192.168.1.10:53</code></td>
 </tr>
 <tr>
 <td><code>killswitch</code></td>
 <td><code>on</code></td>
-<td>under <code>tun</code>, <code>off</code> lets traffic leave directly while Xray restarts or is down (<a href="../../guides/client/tun/#the-kill-switch">kill switch</a>)</td>
+<td>under <code>tun</code>, <code>off</code> lets traffic leave directly while Xray restarts or is down (the kill switch on <a href="../../guides/client/tun/#the-kill-switch">Linux</a>, <a href="../../guides/client/mac/#the-kill-switch">a Mac</a>, <a href="../../guides/client/windows/#the-kill-switch">Windows</a>)</td>
 </tr>
 <tr>
 <td><code>inbound_ports</code></td>
 <td>empty</td>
-<td>under <code>tun</code>, local TCP ports, such as <code>22 443</code>, whose forwarded connections are answered around TUN; IPv4 (<a href="../../guides/client/tun/#a-service-the-router-forwards">a service the router forwards</a>)</td>
+<td>on Linux under <code>tun</code>, local TCP ports, such as <code>22 443</code>, whose forwarded connections are answered around TUN; IPv4 (<a href="../../guides/client/tun/#a-service-the-router-forwards">a service the router forwards</a>)</td>
 </tr>
 <tr>
 <td><code>bypass</code></td>
@@ -2465,7 +2468,7 @@ with <code>sudo morzer config edit &lt;name&gt;</code>.</p>
   on a Mac, <a href="../../guides/client/mac/#the-kill-switch">pf's</a>. On Windows,
   <code>killswitch-windows</code>: the <a href="../../guides/client/windows/#the-kill-switch">kill switch</a>
   answers that its filters are in, and that <code>bypass</code> is right;</li>
-<li><code>gateway</code>, with <code>gateway=true</code>: the host forwards LAN traffic into TUN.</li>
+<li><code>gateway</code>, on Linux with <code>gateway=true</code>: the host forwards LAN traffic into TUN.</li>
 </ul>
 
 

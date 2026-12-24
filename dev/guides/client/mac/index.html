@@ -19,7 +19,7 @@
       
       
       
-        <link rel="prev" href="../../transports/openflux/">
+        <link rel="prev" href="../tun/">
       
       
         <link rel="next" href="../windows/">
@@ -1268,6 +1268,33 @@
                   
   
   
+  
+  
+    <li class="md-nav__item">
+      <a href="../tun/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The whole Linux machine
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
     
   
   
@@ -1524,33 +1551,6 @@
     
   
   Share the proxy port
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../tun/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  The whole machine
 
     
   </span>
@@ -2464,7 +2464,7 @@
     
     
       <li class="md-path__item">
-        <a href="././" class="md-path__link">
+        <a href="../tun/" class="md-path__link">
           
   
   <span class="md-ellipsis">
@@ -2525,7 +2525,7 @@ runs on Linux alone. Remove it, then install as below:</p>
 </code></pre></div>
 <h2 id="install">Install<a class="headerlink" href="#install" title="Permanent link">&para;</a></h2>
 <ol>
-<li><a href="../../../get-started/client/">Add a device on the server</a> and print its URL.</li>
+<li><a href="../../../get-started/client/#install">Add a device on the server</a> and print its URL.</li>
 <li>
 <p>On the Mac:</p>
 <div class="highlight"><pre><span></span><code>morzer<span class="w"> </span>secret<span class="w"> </span>recipients<span class="w"> </span>generate-recovery-key<span class="w"> </span>~/client-recovery.key<span class="w">   </span><span class="c1"># keep it off the Mac</span>
@@ -2585,7 +2585,7 @@ macOS's own <code>/etc/pf.conf</code> evaluates. Out of the Mac they let through
 <p>Everything else is dropped, DNS to any other server included. So while Xray
 restarts, on a new subscription or after a crash, nothing leaves around
 dotdash. <code>doctor</code> checks the rules are in place.</p>
-<p>To turn it off and on, as on Linux:</p>
+<p>To turn it off and on:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">killswitch</span><span class="o">=</span>off<span class="w">    </span><span class="c1"># traffic leaves directly while Xray is down</span>
 sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">killswitch</span><span class="o">=</span>on
 </code></pre></div>
@@ -2735,7 +2735,7 @@ sudo<span class="w"> </span>morzer<span class="w"> </span>installation<span clas
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../../transports/openflux/" class="md-footer__link md-footer__link--prev" aria-label="Previous: OpenFlux">
+          <a href="../tun/" class="md-footer__link md-footer__link--prev" aria-label="Previous: The whole Linux machine">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
@@ -2745,7 +2745,7 @@ sudo<span class="w"> </span>morzer<span class="w"> </span>installation<span clas
                 Previous
               </span>
               <div class="md-ellipsis">
-                OpenFlux
+                The whole Linux machine
               </div>
             </div>
           </a>
