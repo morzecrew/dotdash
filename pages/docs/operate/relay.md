@@ -230,7 +230,9 @@ sudo morzer config set installation.profile=device-addresses    # beside the pro
 ```
 
 - Only counts leave the relay, by `<pseudonym>@<group>`
-  ([Pseudonyms](../guides/relay-groups.md#pseudonyms)). No address is written to disk.
+  ([Pseudonyms](../guides/relay-groups.md#pseudonyms)). Xray holds the addresses
+  in memory while a device is connected, under this profile alone, and none is
+  written to disk.
 - An IPv6 /64 counts once.
 - The facts refresh with the fleet publish: hourly by default, every 15
   minutes under the manager. A device counts only if connected then.

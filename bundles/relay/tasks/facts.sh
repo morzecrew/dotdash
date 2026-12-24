@@ -110,7 +110,7 @@ fi
 # With the device-addresses profile, in Xray's namespace: how many distinct
 # addresses each device is connected from right now, by <pseudonym>@<group>,
 # and when that was (addresses.jq). Xray keeps each device's addresses in memory while it
-# has a connection open (statsUserOnline, on for the gateway's agent anyway);
+# has a connection open (statsUserOnline, on under this profile alone);
 # they go from its API on loopback through this pipe to jq, which keeps the
 # counts alone: nothing here prints or writes an address. Left out, with a
 # word on stderr, when Xray does not answer within 5 s.

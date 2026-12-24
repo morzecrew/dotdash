@@ -40,14 +40,13 @@ for internal, and with acme-dns the wildcard over the domain's parent
   routing when their subscription prefixes change; and, under the
   device-traffic profile, for the facts task, which reads the bytes each
   device moves from its StatsService, in this container's namespace
-  (compose/device-traffic.yaml). Online counts per device, by which the
-  agent tells a removed device still connected, which only a restart cuts;
-  under the device-addresses profile, the facts task counts each device's
-  addresses from the same (compose/device-addresses.yaml). */}}
+  (compose/device-traffic.yaml). Under the device-addresses profile alone,
+  Xray keeps the addresses each device is connected from, which the facts
+  task counts (compose/device-addresses.yaml). */}}
   "api": {"tag": "api", "listen": "127.0.0.1:10085", "services": ["HandlerService", "RoutingService", "StatsService"]},
   "stats": {},
   "policy": {
-    "levels": {"0": {"statsUserOnline": true{{ if $counted }}, "statsUserUplink": true, "statsUserDownlink": true{{ end }}}}
+    "levels": {"0": {"statsUserOnline": {{ has "device-addresses" .Profiles }}{{ if $counted }}, "statsUserUplink": true, "statsUserDownlink": true{{ end }}}}
     {{- if $metrics }},
     "system": {"statsInboundUplink": true, "statsInboundDownlink": true, "statsOutboundUplink": true, "statsOutboundDownlink": true}{{ end }}},
   {{- /* Each device inbound takes its clients from the gateway's agent

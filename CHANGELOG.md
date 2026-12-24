@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **All but the manager:** Xray 26.12.22, whose fixes include a crash of its XHTTP server and one in mKCP.
+
+- **Relay:** deleting a device that is connected cuts that device alone. The relay used to restart Xray for it, which dropped every device's connections.
+
+- **Relay:** Xray keeps the addresses devices connect from in memory only under the `device-addresses` profile, where it kept them on every relay.
+
 ## [0.42.0] - 2026-12-24
 
 ### Added

@@ -288,8 +288,7 @@ sudo morzer config set direct=false
 
 1. Delete its line from `vless_clients` on every server of the
    [group](several-servers.md). [Relays](../get-started/relay.md) follow within a
-   minute. A relay the device is connected through restarts its Xray to cut
-   it off.
+   minute and cut its open connections, and nobody else's.
 2. Optional: rotate the shared keys, which the device still knows. Then
    resend links, or let subscriptions pick them up.
 
