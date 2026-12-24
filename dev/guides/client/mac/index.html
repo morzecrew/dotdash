@@ -2556,8 +2556,8 @@ expected.</p>
 </code></pre></div>
 <p>Anyone who gets hold of the disk can then read every secret on it, the
 subscription URL included. If that happens, remove the device on the server.
-<code>doctor</code> keeps failing <code>secrets.disk-encryption</code> while FileVault is off;
-everything else works as usual.</p>
+While FileVault is off, <code>doctor</code> warns about <code>secrets.disk-encryption</code>, or fails
+it on morzer 0.28; everything else works as usual.</p>
 <h2 id="what-runs">What runs<a class="headerlink" href="#what-runs" title="Permanent link">&para;</a></h2>
 <p>Two launchd services, as root:</p>
 <ul>

@@ -2622,8 +2622,8 @@ which is why morzer asks for BitLocker.</p>
 </code></pre></div>
 <p>Anyone who gets hold of the disk can then read every secret on it, the
 subscription URL included. If that happens, remove the device on the server.
-<code>doctor</code> keeps failing <code>secrets.disk-encryption</code> while BitLocker is off;
-everything else works as usual.</p>
+While BitLocker is off, <code>doctor</code> warns about <code>secrets.disk-encryption</code>, or fails
+it on morzer 0.28; everything else works as usual.</p>
 <h2 id="what-runs">What runs<a class="headerlink" href="#what-runs" title="Permanent link">&para;</a></h2>
 <p>Two Windows services, which <code>Get-Service Morzer.*</code> lists:</p>
 <ul>
