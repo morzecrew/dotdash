@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Client: runs on Windows 10 and 11 (amd64) as a Windows service with no Docker, as a SOCKS5 and HTTP proxy port with the same rules as on Linux. Set Windows' proxy, or one app's, to it by hand. See the new Windows guide.
 
-- Client, on Windows: under the `tun` profile, every IPv4 connection and DNS lookup of the PC goes through dotdash, with no proxy settings. While it runs, nothing else sends IPv6 beyond the LAN or asks another DNS server.
+- Client, on Windows: under the `tun` profile, every IPv4 connection and DNS lookup of the PC goes through dotdash, with no proxy settings. While it runs, no other program sends IPv6 beyond the LAN or asks another DNS server.
 
 - Client, on Windows: under `tun`, a kill switch lets nothing leave around dotdash while Xray is down, updating or not yet started after a boot, but to the LAN. `bypass` lets out Tailscale or a program by its path. Run `killswitch-off` before removing the client: the block outlives it.
 

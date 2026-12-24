@@ -86,7 +86,7 @@ for it, but no test checks it.
 | `bypass` lets around only what it names | tested | — | tested | tested |
 | `killswitch=off`, then on again | tested | — | tested | tested |
 | A program that binds its sockets to the network interface | tested | — | tested | tested |
-| What shares the PC's connection, such as WSL2, while Xray is down | — | — | — | tested |
+| WSL2 | — | — | — | tested |
 
 - From boot is tested by running the step morzer runs at boot by hand, not
   by rebooting: that it runs before the network comes up is designed.
@@ -107,7 +107,7 @@ for it, but no test checks it.
   daemon and network.
 - On Windows, WSL2 is tested: through dotdash while Xray is up, IPv4 alone, and
   nowhere while it's stopped or killed. A virtual machine on the Default Switch
-  gets out the same way, but the tests have none. The
+  gets out the same way: tried by hand, not by the tests. The
   [Windows guide](windows.md#virtual-machines-wsl-and-a-hotspot) says how fast
   they stop, and what the kill switch can't hold.
 

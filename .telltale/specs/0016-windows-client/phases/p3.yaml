@@ -347,3 +347,41 @@ entries:
     While the permit is in, no filter knows a guest's destination: Windows' routes do. So a guest's DNS to a resolver on the LAN leaves by the uplink (recorded), where a program's is blocked; by default WSL2 asks the PC, whose lookups go through the TUN. The same goes for any route nearer than the TUN's, another VPN's for one. The guide says both.
     Held, each tested: after a power cut with the permit in, before anything of ours runs; with killswitch.exe up and no Xray; with Xray up and killswitch.exe killed; after morzer stop. off, killswitch-off and the guide's PowerShell leave nothing with the permit in.
     A Windows container in process isolation stays held with Xray up, but to the LAN: Windows shows its programs to the ALE layers, where row 9 (LOCKED) permits no such thing.
+- n: 30
+  decision: 28
+  grade: ASSUMED
+  class: discovery
+  kind: contradicted
+  at: "2026-12-24T01:32:58Z"
+  attempt: 2
+  claim: |-
+    While guests' permit is in, Windows' routes decide where their frames go, so not all of it goes through dotdash as row 28 says: what they send to the PC's own networks leaves by the uplink, their DNS to a resolver there included, which row 9 blocks for the PC's programs, and so does what they send by any route nearer than the TUN's, such as another VPN's. A Windows container in process isolation, on a NAT too, reaches the local network alone, as Windows shows its programs to the ALE layers, where row 9 has no permit for them
+  evidence: |-
+    `WSL2 in a Windows 11 guest with the TUN up: nslookup two.example.com <the LAN's resolver>` answered, and the question recorded outside the guest from the PC's own address; `nslookup one.example.com`, by WSL2's default resolver, answered by the TUN with nothing recorded outside; `Resolve-DnsName four.example.com -Server <the LAN's resolver>` in Windows no answer, nothing recorded
+  action: departed
+  proposal: |-
+    ASSUMED: p3#27's proposal, with this added: a guest's traffic to the PC's own networks, DNS to a resolver there included, and by any route nearer than the TUN's goes by Windows' routes, around dotdash, as no filter on frames tells a destination; row 9's block of DNS is for the PC's own programs. A Windows container in process isolation reaches the local network alone. The guide says each
+  options:
+  - |-
+    hold every guest, always, as in attempt 1: no DNS of theirs leaves, and only WSL2's virtioproxy mode works
+  lean: |-
+    as built, and said in the guide; by default guests ask the PC, whose lookups go through the TUN
+- n: 31
+  at: "2026-12-24T01:32:58Z"
+  note: |-
+    What the review of attempt 2 found the log short of. A guest stays held, with no line in the log, when no process has loaded wintun.dll from beside the xray.exe next to killswitch.exe. When /hold fails or takes over 2 s the entrypoint logs it and stops Xray anyway, which leaves guests to the slower signs. /hold is open to any local program, which can so hold guests until a later start of Xray, and to no web page, as a request with an Origin is refused. A failure to add guests' permit ends run with 1, as one of the standing filters' does; the service starts again, and the filters stay. The last filter key, ...-01ff, is the permit's, outside the swap of row 30. run raises itself to HIGH_PRIORITY_CLASS. The two routes, should killswitch.exe die in the ms they stand, go at its next start, at off, or with a restart of Windows, which the guide's way out for a removed client now names. The test fetches Alpine for WSL2 over TLS with no checksum. By hand, not in the tests: the Default Switch, mirrored mode, the crash of Xray, both processes killed at once, a power cut. No run covers a hotspot's devices or the IP forwarding filters.
+- n: 32
+  decision: 9
+  grade: LOCKED
+  kind: resolved
+  at: "2026-12-24T01:33:03Z"
+  attempt: 2
+  claim: |-
+    Row 9's permit for DHCP is read as the PC's part in it either way: as a client, and as the server its virtual switches' guests ask. A question from 0.0.0.0 port 68 to the PC's port 67 is let in, which nothing did before, so that a virtual machine on the Default Switch, which row 28 lets out, gets an address at all. Windows Firewall still decides whether it is answered
+  evidence: |-
+    `a Linux machine on Hyper-V's Default Switch in a Windows 11 guest, started with the TUN up` before: no lease in 60 s; after: a lease, and its traffic in the TUN after 27 s; `30 kills of Xray with it sending, recorded outside` none out, and 22702 frames once killswitch.exe off took the filters out
+  action: decided
+- n: 33
+  at: "2026-12-24T01:36:20Z"
+  review: |-
+    22 findings on attempt 2: 7 fixed (a guest's DHCP question let in; the untrue 'guests are held' and 'the filters are not in' lines; the guide on a hand-set MAC, a hotspot turned on with the service stopped, the restart for leftover routes and the tests' ceiling; the guarantees row and the changelog's words on DNS), 9 logged now (p3#30-32), 6 already logged (p3#11, #18, #19, #22, #27, #28)

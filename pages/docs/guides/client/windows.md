@@ -182,10 +182,11 @@ WSL2, and a virtual machine on the Default Switch, a NAT or an internal switch,
 go through dotdash while Xray runs, and nowhere while it doesn't. There's
 nothing to set. Only their IPv4 gets through, as only that enters the TUN.
 
-They stop as fast as this PC's own programs: in 230 kills and crashes of Xray on
-a Windows 11 virtual machine, with WSL2 sending all along, not one packet left
-around dotdash (0 ms). The one exception is something killing Xray and the kill
-switch in the same instant: 1 of 25 such kills let WSL2 send for 80 ms.
+They stop as fast as this PC's own programs: in 260 kills and crashes of Xray on
+a Windows 11 virtual machine, with WSL2 or a machine on the Default Switch
+sending all along, not one packet left around dotdash (0 ms). The tests fail
+above 10 ms. The one exception is something killing Xray and the kill switch in
+the same instant: 1 of 25 such kills let WSL2 send for 80 ms.
 
 These are different:
 
@@ -209,6 +210,8 @@ These are different:
       its own on your network, and never goes through dotdash.
     - **A program with a network driver of its own**, such as a packet
       injector.
+    - **A virtual switch whose adapter you gave a MAC address by hand**, and a
+      hotspot turned on while the kill switch's service is stopped.
 
 ## A mesh VPN
 
@@ -340,8 +343,8 @@ $k = Get-Key 1; $null = [Wfp.Api]::FwpmSubLayerDeleteByKey0($e, [ref]$k)
 $k = Get-Key 0; '{0:x}' -f [Wfp.Api]::FwpmProviderDeleteByKey0($e, [ref]$k)   # 0, or 80320005 when none was there
 ```
 
-Everything works again at once. To get the text to the PC, use a USB stick,
-or read this page on a phone.
+Everything works again at once; if it doesn't, restart the PC. To get the text
+to the PC, use a USB stick, or read this page on a phone.
 
 ## Troubleshooting
 
