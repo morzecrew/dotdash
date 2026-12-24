@@ -18,10 +18,6 @@ a change cut short by network.sealed.next, and finishes it if manager.key opens
 it, or drops it if not. Meanwhile the keyring seals under the new key and
 opens under either (forze's rotation overlap), so history.db, beside it, is
 sealed again under the new key once manager.key is written (adapters.history).
-
-A manager.key in the layout before 0.25 gets a new master key the same way,
-under the same passphrase, at the unlock or restore that opens it: from then
-on it is forze's.
 """
 
 import asyncio
@@ -39,7 +35,7 @@ from forze_kms.local import LockableKeyManagement
 from pydantic import ValidationError
 
 from ..adapters.history import History
-from ..adapters.sealed import WRONG_PASSPHRASE, create_keys, is_legacy, open_keys, seal, sync_dir, unseal, write
+from ..adapters.sealed import WRONG_PASSPHRASE, create_keys, open_keys, seal, sync_dir, unseal, write
 from ..core.roster import _say
 from .aggregate import Aggregate
 
@@ -87,7 +83,7 @@ class Vault:
             self._use(await asyncio.to_thread(create_keys, self.key, passphrase), keyring)
             network = network or Aggregate()
             await seal(keyring, self.sealed, network.dump())
-            self.history.open(keyring)
+            await self.history.open(keyring)
             self.network, self.keyring, self.code = network, keyring, None
 
     async def restore(self, code: str, passphrase: str, keyring: Keyring, key: str, sealed: str) -> None:
@@ -102,7 +98,6 @@ class Vault:
                 raise exc.validation("Not a snapshot: its key or network is not base64", code="manager.snapshot") from None
             # In setup, a manager.key here is one a setup cut short left.
             write(self.key, key_file)
-            legacy = is_legacy(self.key)
             try:
                 self._use(await asyncio.to_thread(open_keys, self.key, passphrase), keyring)
                 network = load(await unseal(keyring, blob))
@@ -110,16 +105,13 @@ class Vault:
                 self.key.unlink(missing_ok=True)
                 raise
             write(self.sealed, blob)
-            self.history.open(keyring)
-            if legacy:
-                await self._rekey(passphrase, network, keyring)
+            await self.history.open(keyring)
             self.network, self.keyring, self.code = network, keyring, None
 
     async def unlock(self, passphrase: str, keyring: Keyring) -> None:
         async with self._busy:
             if self.state != "locked":
                 raise exc.conflict(f"Nothing to unlock: the manager is {self.state}", code=f"manager.{self.state}")
-            legacy = is_legacy(self.key)
             self._use(await asyncio.to_thread(open_keys, self.key, passphrase), keyring)
             self.key_next.unlink(missing_ok=True)  # a change cut short before it committed
             if self.next.exists():  # a passphrase change cut short
@@ -131,9 +123,7 @@ class Vault:
                     os.replace(self.next, self.sealed)
             network = Aggregate.load(await unseal(keyring, self.sealed))
             # Before the network, which opens every route, the history's among them.
-            self.history.open(keyring)
-            if legacy:
-                await self._rekey(passphrase, network, keyring)
+            await self.history.open(keyring)
             self.network, self.keyring = network, keyring
 
     async def change_passphrase(self, passphrase: str) -> None:

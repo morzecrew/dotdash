@@ -2,7 +2,7 @@
 kept in the sealed network aggregate (its login), so nothing of them is on disk
 in the clear.
 
-forze 0.27 has passkeys, TOTP and recovery codes of its own, a sealed SQLite
+forze 0.29 has passkeys, TOTP and recovery codes of its own, a sealed SQLite
 store (forze#1040), the passphrase as a knowledge factor (forze#1041) and a
 relying party per origin (forze#1042), and still doesn't fit here:
 
