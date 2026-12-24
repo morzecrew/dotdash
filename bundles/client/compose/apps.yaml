@@ -1,0 +1,15 @@
+# The apps profile, beside tun: Xray sees which program on this machine makes
+# a connection, so a rule can name it (PROCESS-NAME, PROCESS-PATH). Without
+# it Xray sees only its own container's.
+#
+# pid: host shows it the machine's processes, SYS_PTRACE lets it read which
+# sockets they hold, and apparmor=unconfined lifts Docker's own profile,
+# which Debian and Ubuntu load and which forbids that read; where AppArmor
+# isn't loaded it does nothing. An Xray someone takes over could then read and
+# control any process here, which is root on this machine: so it is a profile
+# of its own, never on by itself.
+services:
+  xray:
+    pid: host
+    cap_add: [SYS_PTRACE]
+    security_opt: ["apparmor=unconfined"]

@@ -27,7 +27,7 @@ IP-CIDR,192.168.0.0/16
 | `IP-CIDR,<range>`, `IP-CIDR6,<range>` | addresses in the range |
 | `GEOIP,<list>` | addresses on a list of Xray's geoip data, such as `private` |
 | `DST-PORT,<port>` | that port, or a range such as `8000-9000` |
-| `PROCESS-NAME,<file name>` | connections of [a program](#rules-for-a-program) with that file name, on a Mac, and on Windows under `tun` |
+| `PROCESS-NAME,<file name>` | connections of [a program](#rules-for-a-program) with that file name, on a Mac, on Windows under `tun`, and on Linux under `tun` with `apps` |
 | `PROCESS-PATH,<path>` | connections of the program at that full path, or of every program in a folder when it ends in `/`, in the same places |
 
 Edit the rules in an editor, or set them from a file:
@@ -59,9 +59,9 @@ DST-PORT,22
 ## Rules for a program
 
 A rule can name the program that makes the connection: on a Mac, as a proxy
-port and under `tun`, and on Windows under `tun`. Linux doesn't take these
-rules yet, nor does Windows as a proxy port alone: there the line is refused,
-and nothing changes.
+port and under `tun`, on Windows under `tun`, and on Linux under `tun` with
+[the `apps` profile](#on-linux-the-apps-profile). Anywhere else the line is
+refused, and nothing changes.
 
 ```text
 # direct_rules: Firefox, SSH, and curl to GitHub alone
@@ -86,8 +86,29 @@ AND,((PROCESS-NAME,curl.exe),(DOMAIN-SUFFIX,github.com))
   file name, wherever it is. Both tell upper case from lower. There is no
   matching by signature, bundle ID or regular expression.
 - **A script** runs as its interpreter: name that, not the script. It may
-  have another name than you call it by: Homebrew's `python3` runs as
-  `Python`, and `/bin/sh` as `/bin/bash`.
+  have another name than you call it by. On a Mac, Homebrew's `python3` runs as
+  `Python`, and `/bin/sh` as `/bin/bash`. On Linux, `python3` runs as
+  `python3.13` or the like, and on Debian and Ubuntu `/bin/sh` as `/usr/bin/dash`.
+
+### On Linux: the `apps` profile
+
+On Linux, Xray runs in a container and sees no program outside it. The `apps`
+profile, beside `tun`, lets it see them all:
+
+```sh
+sudo morzer config set installation.profile=tun,apps
+```
+
+!!! warning "What it gives Xray"
+    With `apps`, Xray can read and control every process on the machine.
+    Someone who takes over Xray is then root on it, as on a Mac, where Xray
+    always is. Without the profile, they are root in a container with the
+    machine's network. Turn it on only for rules you need. In Docker's terms, it
+    is `pid: host`, `SYS_PTRACE` and `apparmor=unconfined`.
+
+`apps` alone is refused, as it would take the machine out of `tun`, and with
+[`openflux`](openflux.md) it brings no app rules. To turn it off, take the rules
+that name a program out first, then set `installation.profile=tun`.
 
 ### Find a program's path
 
@@ -99,6 +120,16 @@ On a Mac, the first file listed is the program:
 sudo lsof -nP -iTCP -sTCP:ESTABLISHED
 sudo lsof -a -p <pid> -d txt
 ```
+
+On Linux:
+
+```sh
+sudo ss -tnp
+sudo readlink /proc/<pid>/exe
+```
+
+A path that ends in `(deleted)` is a program that was updated while it runs:
+restart it, or name its folder.
 
 On Windows, in PowerShell as administrator:
 
@@ -127,14 +158,16 @@ fsutil hardlink list (Get-Process -Id <pid>).Path
 - **The first minute.** Under `tun`, for up to a minute after the client starts
   or restarts, as it does when you change a setting, it may not find programs
   yet, and these rules match nothing.
-- **Only this computer's own programs.** A device that uses its proxy port, or
-  a container or virtual machine on it, can't be matched by its program.
+- **Only this computer's own programs.** A device that uses its proxy port, a
+  virtual machine on it, or a container with a network of its own can't be
+  matched by its program.
 - **A direct rule still needs the client.** It stops when the client does, and
   a kill switch then blocks the program too. Only `bypass` goes around that:
+  [on Linux](tun.md#around-dotdash) for a whole user,
   [on a Mac](mac.md#a-mesh-vpn) for a whole group, and
   [on Windows](windows.md#a-mesh-vpn) for one program, by `app:` and its path.
-- **On Windows, `tun` stays while one is set.** Take the rule out before you
-  leave the profile, or the change is refused.
+- **On Windows and Linux, the profile stays while one is set.** Take the rule
+  out before you leave `tun` or `apps`, or the change is refused.
 - **Name lookups are the system's**, not the program's. The rule takes the
   connection that follows.
 - **Each line costs a search** through the computer's programs for every new

@@ -28,7 +28,9 @@ sudo morzer config unset installation.profile     # back to the proxy port alone
   while Xray is down, updated or stopped.
 - The server and subscription must be reachable over the main interface.
 - Xray runs as root with `NET_ADMIN`, `DAC_OVERRIDE` and `NET_BIND_SERVICE`,
-  on the host's network, with `/dev/net/tun` and a read-only root.
+  on the host's network, with `/dev/net/tun` and a read-only root. The
+  [`apps` profile](rules.md#on-linux-the-apps-profile), for rules that name a
+  program, gives it more.
 
 ## The kill switch
 

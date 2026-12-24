@@ -25,7 +25,7 @@ refuse them. With dotdash out of reach, nothing else leaves.
 | Disk encryption | not asked for | FileVault, unless you [go without](../guides/client/mac.md#without-filevault) | BitLocker, unless you [go without](../guides/client/windows.md#without-bitlocker) |
 | Proxy port, [rules](../guides/client/rules.md) | yes | yes | yes |
 | Whole machine, [kill switch](../guides/client/tun.md#what-the-kill-switch-guarantees) | yes | yes | yes |
-| [Rules for a program](../guides/client/rules.md#rules-for-a-program) | – | yes | with the whole machine |
+| [Rules for a program](../guides/client/rules.md#rules-for-a-program) | with the whole machine and the [`apps` profile](../guides/client/rules.md#on-linux-the-apps-profile) | yes | with the whole machine |
 | [LAN gateway](../guides/client/tun.md#a-gateway-for-the-lan) | yes | – | – |
 | [OpenFlux fallback](../guides/client/openflux.md) | yes | – | – |
 
