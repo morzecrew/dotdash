@@ -183,7 +183,7 @@ new links. To cut no one off, run a second key for a while.
 1. Make the next key pair and short id, and set them as the second key:
 
     ```sh
-    sudo docker run --rm ghcr.io/morzecrew/xray:26.11.9 x25519    # PrivateKey, and Password, its public half
+    sudo docker run --rm ghcr.io/morzecrew/xray:26.12.22 x25519    # PrivateKey, and Password, its public half
     openssl rand -hex 8 | sudo morzer secret set reality_short_id_second
     sudo morzer secret set reality_key_second                      # paste the PrivateKey
     sudo morzer config set reality_second_key=true

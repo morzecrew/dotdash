@@ -12,7 +12,8 @@ and exit: `a` and `b` below.
 - **By its subscription,** `https://<relay>/<token>`. The relay routes it by
   the token's first 12 hex characters. It never holds a whole token.
 - **With no restart.** Devices added or deleted on a server reach the relay
-  within a minute, or the relay's `gateway_interval`.
+  within a minute, or the relay's `gateway_interval`. A deleted device's open
+  connections are cut; the others' stay.
 
 ## Isolation
 
@@ -122,9 +123,6 @@ A new `relay_seed` on a group cuts off every relay of that group.
 
 ## Troubleshooting
 
-- **Every device's connections drop at once:** a device was deleted while
-  connected. That restarts the relay's Xray. Each device's next try fails
-  once.
 - **A device can't use the relay:** two groups list its subscription prefix.
   It fetches from its server or another relay instead.
 

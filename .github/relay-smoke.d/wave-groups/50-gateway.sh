@@ -16,7 +16,8 @@
 #   prefix, and a prefix no list has gets the site, as any other path;
 # - a device added to b's list gets in within 70 s, with no restart;
 # - an id both groups list, bytes 6 and 7 aside, is dropped from both;
-# - a device deleted while its download runs is cut: Xray restarts;
+# - a device deleted while its downloads run is cut on every transport, with
+#   no restart, and another's download goes on;
 # - with b's server down, b's devices get nothing on any transport, and its
 #   subscriptions the site, while a's are unaffected; the same after a
 #   restart with b down, before the first round;
@@ -33,9 +34,10 @@ xray=$(sudo docker image ls --digests --format '{{.Repository}}@{{.Digest}}' ghc
 busybox=$(sudo docker image ls --digests --format '{{.Repository}}@{{.Digest}}' busybox | sed -n 1p)
 host=$(ip -4 -o addr show docker0 | awk '{ sub("/.*", "", $4); print $4 }')
 W=/rig/gw
+slow=()
 set_config() { sudo morzer config set "$@" >/dev/null || die "config set $* failed"; }
 restore() {
-  [ -z "${slow:-}" ] || kill "${slow}" 2>/dev/null || true
+  [ "${#slow[@]}" = 0 ] || kill "${slow[@]}" 2>/dev/null || true
   printf '%s\n' "$(cat /rig/relay/server-line)" | sudo morzer secret set servers >/dev/null 2>&1 || true
   sudo morzer config unset installation.profile >/dev/null 2>&1 || true
   sudo morzer config unset tunnel_group >/dev/null 2>&1 || true
@@ -142,8 +144,7 @@ mkdir -p "${W}/ca" "${W}/client"
 sudo cp "${data}/caddy/pki/authorities/local/root.crt" "${W}/ca/root.crt" || die "Caddy made no CA of its own"
 
 # The devices: an http inbound each, on the rig's loopback, through the
-# relay by one transport. The relay sees them from Docker's address, not
-# 127.0.0.1, so Xray counts them online.
+# relay by one transport.
 ins='' outs='' rules=''
 way() { # <port> <tag> <outbound settings and stream, as JSON members>
   ins+="${ins:+,}{\"tag\": \"$2\", \"listen\": \"127.0.0.1\", \"port\": $1, \"protocol\": \"http\"}"
@@ -247,24 +248,33 @@ list a "${PHONE_A} phone ${TOK_A:0:12}"
 gets "phone@b, once the copy is gone" 18211 exit-b 70
 echo "${0##*/}: an id two groups list is dropped from both, and back once the copy goes"
 
-# Deleted while its download runs: the API can't cut it, so Xray restarts.
+# Deleted while its downloads run: Xray cuts them as the agent removes it, on
+# every transport, with no restart, so another device's goes on.
 before=$(starts)
-curl --noproxy '' -sN -m 90 -x http://127.0.0.1:18201 http://exit.test/cgi-bin/slow >"${W}/slow" &
-slow=$!
+for p in $(for t in ${transports}; do port_of a "${t}"; done) 18211; do
+  curl --noproxy '' -sN -m 90 -x "http://127.0.0.1:${p}" http://exit.test/cgi-bin/slow >"${W}/slow-${p}" &
+  slow+=($!)
+done
+size() { wc -c <"${W}/slow-$1"; }
 sleep 5
-[ "$(wc -c <"${W}/slow")" -gt 0 ] || die "phone@a's download did not start"
+for p in "${W}"/slow-*; do [ -s "${p}" ] || die "the download at ${p##*-} did not start"; done
 list a
-for _ in $(seq 75); do [ "$(starts)" -gt "${before}" ] && break; sleep 1; done
-[ "$(starts)" -gt "${before}" ] || die "phone@a was deleted while connected, and Xray did not restart"
+for _ in $(seq 30); do case $(probe 18201) in "0 200 "*) sleep 1 ;; *) break ;; esac; done
 sleep 5
-cut=$(wc -c <"${W}/slow")
+declare -A cut
+for t in ${transports}; do p=$(port_of a "${t}"); cut[${t}]=$(size "${p}"); done
+b_was=$(size 18211)
 sleep 4
-[ "$(wc -c <"${W}/slow")" = "${cut}" ] || die "phone@a's download kept flowing after its deletion"
-kill "${slow}" 2>/dev/null || true
-slow=
+for t in ${transports}; do
+  [ "$(size "$(port_of a "${t}")")" = "${cut[${t}]}" ] || die "phone@a's download by ${t} kept flowing after its deletion"
+done
+[ "$(size 18211)" -gt "${b_was}" ] || die "phone@b's download stopped when phone@a was deleted"
+[ "$(starts)" = "${before}" ] || die "Xray restarted to delete phone@a"
+kill "${slow[@]}" 2>/dev/null || true
+slow=()
 for t in ${transports}; do refused "phone@a by ${t}, deleted" "$(port_of a "${t}")"; done
 gets "phone@b, unaffected" 18211 exit-b 30
-echo "${0##*/}: a device deleted while connected is cut, by a restart of Xray"
+echo "${0##*/}: a device deleted while connected is cut on every transport, with no restart"
 
 # b's server down: b gets nothing, on any transport, and its subscriptions
 # the site; a is unaffected.
