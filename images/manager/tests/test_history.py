@@ -30,9 +30,9 @@ def keyring(keys: dict) -> Keyring:
     return Keyring(kms=kms, aead=AesGcmAead(), directory=Directory())
 
 
-def opened(path, keys) -> History:
+async def opened(path, keys) -> History:
     h = History(path)
-    h.open(keyring(keys))
+    await h.open(keyring(keys))
     return h
 
 
@@ -48,7 +48,7 @@ def near(got: Bucket, at, n, mean, p50, p90, top):
 
 def test_nothing_in_the_file_names_a_machine_or_a_value(tmp_path):
     async def main():
-        h = opened(tmp_path, {"k1": os.urandom(32)})
+        h = await opened(tmp_path, {"k1": os.urandom(32)})
         for i in range(120):  # two hours, so the first is summed up too
             await h.append(H0 + 60 * i, {"canary/hidden-relay@grp/watcher/path/reality": 1,
                                          "relay/hidden-relay/grp/203.0.113.77/ms": 987654})
@@ -70,7 +70,7 @@ def test_locked_it_writes_nothing(tmp_path):
 
 def test_rounds_are_summed_up_by_hour_and_each_kept_as_long_as_it_should(tmp_path):
     async def main():
-        h = opened(tmp_path, {"k1": os.urandom(32)})
+        h = await opened(tmp_path, {"k1": os.urandom(32)})
         for i in range(120):
             await h.append(H0 + 60 * i, {"x/ms": i % 60 + 1, "x/ok": int(i % 4 != 0)})
         await h.append(H0 + 2 * HOUR, {"x/ms": 500})
@@ -106,15 +106,15 @@ def test_it_survives_a_restart_and_sets_aside_a_file_it_cant_open(tmp_path):
 
     async def main():
         # One client holds the file in a process (forze's sqlite_store_busy): each restart closes the one before.
-        first = opened(tmp_path, keys)
+        first = await opened(tmp_path, keys)
         await first.append(H0, {"row/a1/fresh": 1})
         await first.client.close()
         # A restart: a new keyring, from the same master key.
-        again = opened(tmp_path, keys)
+        again = await opened(tmp_path, keys)
         assert (await again.series(ALL, H0, H0 + 60, 60))["row/a1/fresh"][0].n == 1
         await again.client.close()
         # Another master key: set aside, and a new one in its place.
-        other = opened(tmp_path, {"k1": os.urandom(32)})
+        other = await opened(tmp_path, {"k1": os.urandom(32)})
         assert await other.series(ALL, H0, H0 + 60, 60) == {}
         await other.append(H0, {"row/a1/fresh": 0})
         assert (await other.series(ALL, H0, H0 + 60, 60))["row/a1/fresh"][0].mean == 0
@@ -127,7 +127,7 @@ def test_it_survives_a_restart_and_sets_aside_a_file_it_cant_open(tmp_path):
     (tmp_path / "history.db").write_bytes(b"not a database at all" * 100)
 
     async def damaged():
-        h = opened(tmp_path, keys)
+        h = await opened(tmp_path, keys)
         await h.append(H0, {"row/a1/fresh": 1})
         assert list(await h.series(ALL, H0, H0 + 60, 60)) == ["row/a1/fresh"]
     run(damaged)
@@ -154,6 +154,33 @@ def test_a_new_passphrase_seals_the_history_again(tmp_path):
         assert [b.n for b in got["row/a1/fresh"]] == [60, 30]
     run(main)
     assert not list(tmp_path.glob("history.db.unreadable-*"))
+
+
+def test_a_new_passphrase_cut_short_before_the_history_is_sealed_again_starts_a_new_one(tmp_path):
+    def ring(kms):
+        return Keyring(kms=kms, aead=AesGcmAead(), directory=Directory())
+
+    async def cut():
+        raise KeyboardInterrupt
+
+    async def main():
+        kms = LockableKeyManagement()
+        v = Vault(tmp_path, kms)
+        await v.setup(v.code, PASS, ring(kms))
+        await v.history.append(H0, {"row/a1/fresh": 1})
+        v.history.reencrypt = cut
+        with pytest.raises(KeyboardInterrupt):
+            await v.change_passphrase(PASS + " again")
+        await v.history.client.close()  # the process dies there
+        kms = LockableKeyManagement()
+        w = Vault(tmp_path, kms)
+        await w.unlock(PASS + " again", ring(kms))
+        # The rounds before are sealed under the key that went: set aside, and rounds are kept again.
+        await w.history.append(H0 + 60, {"row/a1/fresh": 1})
+        assert [b.n for b in (await w.history.series(ALL, H0, H0 + 120, 60))["row/a1/fresh"]] == [1]
+        await w.history.client.close()
+    run(main)
+    assert len(list(tmp_path.glob("history.db.unreadable-*"))) == 1
 
 
 def test_the_route_filters_by_machine_and_group_and_caps_its_range(tmp_path):

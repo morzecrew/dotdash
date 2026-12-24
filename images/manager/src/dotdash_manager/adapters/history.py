@@ -20,6 +20,7 @@ It reads and writes only once open(), at unlock, gave it the keyring.
 
 import logging
 from collections.abc import Callable
+from contextlib import suppress
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import NamedTuple
@@ -28,6 +29,7 @@ from forze.application.contracts.crypto import LockableKeyManagementPort
 from forze.application.contracts.series import SeriesSpec
 from forze.application.integrations.crypto import Keyring
 from forze.application.integrations.series import SeriesEngine
+from forze.base.exceptions import CoreException
 from forze_sqlite import SqliteClient, SqliteSeriesFile
 
 from .sealed import locked
@@ -67,12 +69,21 @@ class History:
             raise locked()
         return self._engine
 
-    def open(self, keyring: Keyring) -> None:
-        """At unlock: forze opens the file at the first call, and sets it aside
-        there if it doesn't open."""
+    async def open(self, keyring: Keyring) -> None:
+        """At unlock. forze opens the file at the first call, and sets it aside
+        there if it doesn't open, except one sealed under a key the directory
+        doesn't name, which it refuses at every call. A passphrase change cut
+        short leaves such a file, and its key is gone: set aside here."""
         rows = self.client.store(SPEC.name, SqliteSeriesFile, lambda path: SqliteSeriesFile(client=self.client, path=path))
         lockable = keyring.kms if isinstance(keyring.kms, LockableKeyManagementPort) else None
         self._engine = SeriesEngine(spec=SPEC, rows=rows, cipher=keyring, lockable=lockable)
+        with suppress(CoreException):  # it comes back at the next call: nothing here blocks unlock
+            try:
+                await self.series(lambda key: None, 0, HOUR, HOUR)
+            except CoreException as e:
+                if e.code == "core.crypto.key_id_unauthorized":
+                    log.warning("history: sealed under a key that is gone: set aside")
+                    await rows.set_aside(e.code)
 
     async def append(self, at: int, points: dict[str, float]) -> None:
         """One round's points at at; forze then sums up the hours over and

@@ -40,7 +40,7 @@ import uvicorn
 from fastapi import BackgroundTasks, Depends, FastAPI, Request, Response
 from forze import build_runtime
 from forze.application.contracts.crypto import KeyringDepKey
-from forze.application.execution import CryptoDepsModule
+from forze.application.execution import CryptoDepsModule, Exempt, ProductionPosture
 from forze.base.exceptions import CoreException, exc
 from forze_fastapi import runtime_lifespan
 from forze_fastapi.exceptions import (
@@ -83,6 +83,17 @@ HEADERS = SecureHeaders(
     # A Referer to the service's own pages alone: forze refuses no-referrer, under which a
     # browser may send Origin: null on the service's own requests.
     referrer_policy="same-origin", no_store_prefixes=("/api",))
+
+
+class Settings(BaseModel):
+    """forze's posture asks for a settings model: the flags are checked in main."""
+
+
+# Built with this, the runtime refuses to start on a test double's keys: with
+# forze_mock's in place of CryptoDepsModule's, network.sealed would open for anyone.
+POSTURE = ProductionPosture(settings=Settings(), exempt=(
+    Exempt(target="crypto:synthetic:crypto.deterministic",
+           reason="forze_mock registers a searchable-field cipher, and nothing here has a searchable field"),))
 
 
 class Status(BaseModel):
@@ -166,7 +177,7 @@ def create_app(data: Path, port: int = PORT, web: Path | None = None, origin: st
     kms = LockableKeyManagement()
     # forze_mock holds the sessions, in memory and nowhere else: they die with the process.
     runtime = build_runtime((MockDepsModule(), authn.deps(),
-                             CryptoDepsModule(kms=kms, directory=Directory())))
+                             CryptoDepsModule(kms=kms, directory=Directory())), posture=POSTURE)
     vault = Vault(data, kms)
     backups = Backups(vault, data)
     releases, ips, ipapi = Releases(), Ips(), Ips(read=ipapi_lookup, name="ipapi")

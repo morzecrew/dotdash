@@ -10,23 +10,21 @@ one is an object store, through its REST API signed with AWS Signature
 Version 4, addressed as morzer's minio client addresses it: virtual-hosted on
 AWS, by path on any other endpoint. An ssh:// one is not supported yet.
 
-forze 0.27 takes S3 credentials at runtime, with a session token, and has a
-directory backend (forze#1045), but fixes a client's endpoint, and a
-storage's bucket or directory, when its deps are built: the operator names
-the bucket and the mirror, each with an endpoint of its own, after the
-service starts, and changes them. So this stays the manager's own.
+forze 0.29's S3Client would do: made at runtime, with an endpoint and a
+credential, it takes the bucket at each call. But it doesn't speak SOCKS, which
+--proxy allows (api.app.outbound), and brings botocore and aiohttp, 23 packages
+for four calls. So this stays the manager's own.
 """
 
 import hashlib
 import hmac
 import html
 import re
-import urllib.error
-import urllib.request
 from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import quote, urlsplit
 
+import httpx
 import yaml
 
 from .sealed import write
@@ -88,16 +86,17 @@ class S3:
         url = f"{self.scheme}://{self.host}{quote(path, safe='/')}"
         if query:
             url += "?" + "&".join(f"{quote(k, safe='')}={quote(v, safe='')}" for k, v in sorted(query.items()))
-        req = urllib.request.Request(url, data=body if method == "PUT" else None, method=method,
-                                     headers={**headers, "Host": self.host})
         try:
-            with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
-                return r.read()
-        except urllib.error.HTTPError as e:
-            code = re.search(rb"<Code>([^<]{1,64})</Code>", e.read() or b"")
-            raise Failed(f"{method} refused: {code.group(1).decode() if code else e.reason} (HTTP {e.code})") from None
-        except (urllib.error.URLError, TimeoutError, OSError) as e:
-            raise Failed(f"{self.host} is not reachable: {getattr(e, 'reason', e)}") from None
+            # A redirect is a refusal: the signature is for this host alone.
+            r = httpx.request(method, url, content=body if method == "PUT" else None,
+                              headers={**headers, "Host": self.host}, timeout=TIMEOUT)
+        except httpx.HTTPError as e:
+            raise Failed(f"{self.host} is not reachable: {e or type(e).__name__}") from None
+        if not r.is_success:
+            code = re.search(rb"<Code>([^<]{1,64})</Code>", r.content)
+            raise Failed(f"{method} refused: {code.group(1).decode() if code else r.reason_phrase} "
+                         f"(HTTP {r.status_code})")
+        return r.content
 
     def put(self, name: str, data: bytes) -> None:
         self.request("PUT", self.prefix + name, body=data)

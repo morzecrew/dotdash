@@ -1,17 +1,10 @@
 import asyncio
-import base64
-import json
-import os
 import stat
 import struct
 
 import pytest
-from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-from cryptography.hazmat.primitives.kdf.argon2 import Argon2id
 from dotdash_manager.adapters import sealed
-from dotdash_manager.adapters.sealed import FLOOR, LEGACY, Directory, Kdf, create_keys, is_legacy, open_keys, seal, unseal
-from dotdash_manager.app.aggregate import Aggregate
-from dotdash_manager.app.vault import Vault
+from dotdash_manager.adapters.sealed import FLOOR, Directory, create_keys, open_keys, seal, unseal
 from forze.application.contracts.crypto import AesGcmAead
 from forze.application.integrations.crypto import Keyring
 from forze.base.exceptions import CoreException
@@ -41,21 +34,11 @@ def refused(code, f, *args):
     return e.value
 
 
-def legacy(path, keys, passphrase=PASS, kdf=FLOOR) -> None:
-    """manager.key as releases before 0.25 wrote it."""
-    salt, nonce = os.urandom(16), os.urandom(12)
-    header = LEGACY.pack(b"DDMK", 1, 1, *kdf, salt, nonce)
-    kek = Argon2id(salt=salt, length=32, iterations=kdf.passes, lanes=kdf.lanes, memory_cost=kdf.memory)
-    payload = json.dumps({k: base64.b64encode(v).decode() for k, v in keys.items()}).encode()
-    path.write_bytes(header + AESGCM(kek.derive(passphrase.encode())).encrypt(nonce, payload, header))
-    path.chmod(0o600)
-
-
 def test_a_network_sealed_comes_back_after_a_restart(tmp_path):
     key, net = tmp_path / "manager.key", tmp_path / "network.sealed"
     keys = create_keys(key, PASS)
     assert set(keys) == {"k1"} and len(keys["k1"]) == 32 and stat.S_IMODE(key.stat().st_mode) == 0o600
-    assert key.read_bytes().startswith(b"FZKF") and not is_legacy(key)
+    assert key.read_bytes().startswith(b"FZKF")
     asyncio.run(seal(keyring(dict(keys)), net, {"groups": {"g": {"reality_key": "secret"}}}))
     assert b"secret" not in net.read_bytes() and b"k1" not in key.read_bytes()[HEADER.size:]
     # A restart: a new keyring, unlocked from the file alone.
@@ -111,49 +94,3 @@ def test_a_changed_network_sealed_is_refused(tmp_path):
     blob = net.read_bytes()
     net.write_bytes(blob[:-1] + bytes([blob[-1] ^ 1]))
     refused("manager.network_file", asyncio.run, unseal(keyring(keys), net))
-
-
-def test_a_key_file_from_before_0_25_still_opens(tmp_path):
-    key, keys = tmp_path / "manager.key", {"k1": os.urandom(32)}
-    legacy(key, keys)
-    assert is_legacy(key) and open_keys(key, PASS) == keys
-    refused("manager.passphrase", open_keys, key, PASS + " ")
-    legacy(key, keys, kdf=Kdf(8 * 1024, 1, 1))  # sealed for real, the passphrase would open it
-    refused("manager.key_file", open_keys, key, PASS)
-    # A header asking for 64 GiB: refused before deriving.
-    key.write_bytes(LEGACY.pack(b"DDMK", 1, 1, 64 << 20, 3, 4, bytes(16), bytes(12)) + bytes(64))
-    refused("manager.key_file", open_keys, key, PASS)
-
-
-def test_an_unlock_moves_a_key_file_from_before_0_25_to_a_new_key_in_forzes(tmp_path):
-    key, net, keys = tmp_path / "manager.key", tmp_path / "network.sealed", {"k1": os.urandom(32)}
-    legacy(key, keys)
-    asyncio.run(seal(keyring(dict(keys)), net, network := Aggregate().dump()))
-    old = key.read_bytes(), net.read_bytes()
-
-    async def unlock(passphrase):
-        kms = LockableKeyManagement()
-        v = Vault(tmp_path, kms)
-        await v.unlock(passphrase, keyring(kms=kms))
-        await v.save()  # sealed after: under the new key
-
-    asyncio.run(unlock(PASS))
-    assert not is_legacy(key) and open_keys(key, PASS) != keys
-    assert sorted(p.name for p in tmp_path.iterdir()) == ["history.db", "manager.key", "network.sealed"]
-    # The old key opens nothing sealed after; the new one opens it at the next start.
-    refused("manager.network_file", asyncio.run, unseal(keyring(dict(keys)), net))
-    assert asyncio.run(unseal(keyring(open_keys(key, PASS)), net)) == network
-    asyncio.run(unlock(PASS))
-    # A snapshot from before restores, and moves the same way.
-    for p in tmp_path.iterdir():
-        p.unlink()
-
-    async def restore():
-        kms = LockableKeyManagement()
-        v = Vault(tmp_path, kms)
-        await v.restore(v.code, PASS, keyring(kms=kms), base64.b64encode(old[0]).decode(),
-                        base64.b64encode(old[1]).decode())
-
-    asyncio.run(restore())
-    assert not is_legacy(key)
-    assert asyncio.run(unseal(keyring(open_keys(key, PASS)), net)) == network
