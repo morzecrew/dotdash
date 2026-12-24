@@ -32,8 +32,9 @@ function Wait-For([int]$Seconds, [string]$What, [scriptblock]$Test) {
 }
 
 # The client's log, from a position in it that (Get-ClientLog).Length gave.
-function Get-ClientLog([int]$From = 0) { (Get-Content "$logs\xray.log" -Raw).Substring($From) }
-function Get-ServerLog { if (Test-Path "$work\server-access.log") { Get-Content "$work\server-access.log" -Raw } else { '' } }
+# Joined, as Get-Content -Raw gives a file that grows as it is read in two pieces.
+function Get-ClientLog([int]$From = 0) { (-join (Get-Content "$logs\xray.log" -Raw)).Substring($From) }
+function Get-ServerLog { if (Test-Path "$work\server-access.log") { -join (Get-Content "$work\server-access.log" -Raw) } else { '' } }
 
 # The client's own Xray and its entrypoint, not the stand-in, which is the
 # same xray.exe.
