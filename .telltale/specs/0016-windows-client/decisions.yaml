@@ -287,10 +287,25 @@ decisions:
 - id: 28
   grade: ASSUMED
   text: |-
-    Guests that the PC shares its connection with, by Windows' NATs (WSL2's NAT and mirrored modes, Hyper-V's Default Switch, NAT and internal switches, a hotspot), go through dotdash while Xray's TUN is up, by IPv4 alone, and nowhere while it is down. Persistent and boot-time filters in the same sublayer block IPv4 and IPv6 frames coming in on every adapter whose MAC address is in Hyper-V's range, 00-15-5D, less the PC's own card as a virtual machine, and on the one with 192.168.137.1; a permit for IPv4 frames there lives only while killswitch.exe runs and the TUN is up, never persistent nor boot-time, and goes as fast as Xray's end can be seen. The time it takes at a kill of Xray is measured by the tests and stated in the guide. IP forwarding layers stay blocked. Not held, and the guide says so: a virtual machine on an external virtual switch and a program with a network driver of its own.
+    Guests of the PC's virtual switches behind Windows' NATs (WSL2's NAT mode, the Default Switch, NAT and internal switches) go through dotdash while Xray's TUN is up, by IPv4 alone, and nowhere while it is down. Persistent and boot-time filters in the same sublayer block IPv4 and IPv6 frames coming in on every adapter whose MAC address is in Hyper-V's range, 00-15-5D, less the PC's own card as a virtual machine, and on the one with 192.168.137.1; a permit for IPv4 frames lives only while killswitch.exe runs and the TUN has the default route, never persistent nor boot-time, names the 00-15-5D adapters that have an IPv4 address, as a guests' gateway has, and goes as fast as Xray's end can be seen. The time it takes at a kill of Xray is measured by the tests and stated in the guide. Held with Xray up too: WSL2's mirrored mode, a hotspot and IP forwarding. Not held, and the guide says so: a virtual machine on an external virtual switch and a program with a network driver of its own. A guest's traffic to the PC's own networks, DNS to a resolver there included, and by any route nearer than the TUN's goes by Windows' routes, around dotdash, as no filter on frames tells a destination; row 9's block of DNS is for the PC's own programs. A Windows container in process isolation reaches the local network alone. The guide says each.
   paths:
   - "bundles/client/windows/**"
   from: p3#21
+  history:
+  - at: "2026-12-24T03:22:57Z"
+    field: text
+    was: |-
+      Guests that the PC shares its connection with, by Windows' NATs (WSL2's NAT and mirrored modes, Hyper-V's Default Switch, NAT and internal switches, a hotspot), go through dotdash while Xray's TUN is up, by IPv4 alone, and nowhere while it is down. Persistent and boot-time filters in the same sublayer block IPv4 and IPv6 frames coming in on every adapter whose MAC address is in Hyper-V's range, 00-15-5D, less the PC's own card as a virtual machine, and on the one with 192.168.137.1; a permit for IPv4 frames there lives only while killswitch.exe runs and the TUN is up, never persistent nor boot-time, and goes as fast as Xray's end can be seen. The time it takes at a kill of Xray is measured by the tests and stated in the guide. IP forwarding layers stay blocked. Not held, and the guide says so: a virtual machine on an external virtual switch and a program with a network driver of its own.
+    why: |-
+      The owner accepted it on 2026-12-24. Mirrored mode leaks at every start of Xray, and a hotspot stops Xray's own way out.
+    from: p3#27
+  - at: "2026-12-24T03:22:57Z"
+    field: text
+    was: |-
+      Guests of the PC's virtual switches behind Windows' NATs (WSL2's NAT mode, the Default Switch, NAT and internal switches) go through dotdash while Xray's TUN is up, by IPv4 alone, and nowhere while it is down. Persistent and boot-time filters in the same sublayer block IPv4 and IPv6 frames coming in on every adapter whose MAC address is in Hyper-V's range, 00-15-5D, less the PC's own card as a virtual machine, and on the one with 192.168.137.1; a permit for IPv4 frames lives only while killswitch.exe runs and the TUN has the default route, never persistent nor boot-time, names the 00-15-5D adapters that have an IPv4 address, as a guests' gateway has, and goes as fast as Xray's end can be seen. The time it takes at a kill of Xray is measured by the tests and stated in the guide. Held with Xray up too: WSL2's mirrored mode, a hotspot and IP forwarding. Not held, and the guide says so: a virtual machine on an external virtual switch and a program with a network driver of its own.
+    why: |-
+      The owner accepted it on 2026-12-24. The alternative was to hold every guest.
+    from: p3#30
 - id: 29
   grade: ASSUMED
   text: |-
@@ -306,6 +321,15 @@ decisions:
   text: |-
     While Xray runs, what bypass names goes around dotdash by IPv4 alone; while it is down, by IPv6 too. With tailscale in bypass, autoSystemWfpBlockLeak's dns covers every IPv4 address but 100.64.0.0/10, where the kill switch still drops DNS to all but 100.100.100.100, and tailscale.com and tailscale.io get real addresses from dns_server. A program app: names has no DNS of its own, with Xray up or down: Windows looks its names up through dotdash, which gives fake addresses, and those go through dotdash
   from: p3#6
+- id: 32
+  grade: ASSUMED
+  text: |-
+    killswitch.exe takes guests' permit out when a thread of Xray's has ended and Windows marks the process as ending, when the TUN loses the default route, and at POST /hold on KILLSWITCH_LISTEN, which the entrypoint sends before it stops Xray (XRAY_KILLSWITCH). Two routes to the loopback, for each half of IPv4, stand while it does; a start and killswitch-off delete any left
+  from: p3#28
+- id: 33
+  grade: ASSUMED
+  text: |-
+    Row 9's DHCP permit covers a guest asking this PC's DHCP server for an address: UDP from 0.0.0.0 port 68 to port 67 here (p3#32). Without it a machine on Hyper-V's Default Switch gets no lease.
 declined:
 - from: p1#18
   at: "2026-12-22T15:53:58Z"
