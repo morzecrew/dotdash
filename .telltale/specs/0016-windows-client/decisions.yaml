@@ -330,6 +330,12 @@ decisions:
   grade: ASSUMED
   text: |-
     Row 9's DHCP permit covers a guest asking this PC's DHCP server for an address: UDP from 0.0.0.0 port 68 to port 67 here (p3#32). Without it a machine on Hyper-V's Default Switch gets no lease.
+- id: 34
+  grade: ASSUMED
+  text: |-
+    Under the tun profile on Windows the xray service runs with GODEBUG=netdns=go, so Xray resolves its servers' names by Go's resolver, on its own sockets, from its start on, not only once its TUN is up. Asked before that, Windows' DNS Client service would send the question, which the kill switch drops, and every link would wait about 12 s for that lookup to fail.
+  paths:
+  - bundles/client/windows/tun.yaml
 declined:
 - from: p1#18
   at: "2026-12-22T15:53:58Z"

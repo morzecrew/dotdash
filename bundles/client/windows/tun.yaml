@@ -24,3 +24,8 @@ services:
       # The kill switch lets the PC's guests, such as WSL2, in only while the
       # TUN is up: the entrypoint has it hold them before it stops Xray.
       XRAY_KILLSWITCH: 127.0.0.1:7895
+      # Xray asks the PC's DNS servers for its servers' names itself, from its
+      # start on, as it does once its TUN is up. Asked before that, Windows
+      # would send the question from its own service, which the kill switch
+      # drops: every link then waits 12 s for the answer.
+      GODEBUG: netdns=go

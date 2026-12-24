@@ -93,8 +93,8 @@ morzer config set secrets.allow_unencrypted_disk=true
 
 Anyone who gets hold of the disk can then read every secret on it, the
 subscription URL included. If that happens, remove the device on the server.
-`doctor` keeps failing `secrets.disk-encryption` while BitLocker is off;
-everything else works as usual.
+While BitLocker is off, `doctor` warns about `secrets.disk-encryption`, or fails
+it on morzer 0.28; everything else works as usual.
 
 ## What runs
 
