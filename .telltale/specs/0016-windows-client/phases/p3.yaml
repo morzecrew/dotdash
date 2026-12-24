@@ -385,3 +385,7 @@ entries:
   at: "2026-12-24T01:36:20Z"
   review: |-
     22 findings on attempt 2: 7 fixed (a guest's DHCP question let in; the untrue 'guests are held' and 'the filters are not in' lines; the guide on a hand-set MAC, a hotspot turned on with the service stopped, the restart for leftover routes and the tests' ceiling; the guarantees row and the changelog's words on DNS), 9 logged now (p3#30-32), 6 already logged (p3#11, #18, #19, #22, #27, #28)
+- n: 34
+  at: "2026-12-24T01:51:30Z"
+  note: |-
+    Runs of attempt 2, on branches exp/windows-killswitch and exp/windows-killswitch-client, now deleted: the image's smoke test unbroken three times and its eighteen break tests, 51484720598 and 51483389854, guests' permit made persistent and left in when the TUN goes among them; the client job unbroken twice and with no word to the kill switch before a stop, which it catches, 51483428161. Twenty more kills on the last build in the Windows 11 guest, none out.
