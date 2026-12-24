@@ -77,7 +77,7 @@ decisions:
 - id: 7
   grade: ASSUMED
   text: |-
-    Every routing rule carries a ruleTag of its own, naming its group, as Xray refuses two rules with one: a rule parameter's line is block-N, proxy-N or direct-N, N its line in the parameter counted from 1, blank and comment lines included; the fixed rules are dns-internal, dns-resolver (the Mac's, under tun), dns, ipv6-block, probe, sub-entrypoint, sub, time (under tun) and default.
+    Every routing rule carries a ruleTag of its own, naming its group, as Xray refuses two rules with one: a rule parameter's line is block-N, proxy-N or direct-N, N its line in the parameter counted from 1, blank and comment lines included; the fixed rules are dns-internal, dns-resolver (the Mac's, under tun), dns, ipv6-block, probe, sub-entrypoint, sub, time-<server> (under tun, one a time server) and default.
   paths:
   - bundles/client/templates/config.json.tmpl
   - bundles/client/templates/darwin/config.json.tmpl
@@ -94,6 +94,11 @@ decisions:
     was: |-
       Every routing rule carries a ruleTag of its own, naming its group, as Xray refuses two rules with one: a rule parameter's line is block-N, proxy-N or direct-N, N its line in the parameter counted from 1, blank and comment lines included; the fixed rules are dns-internal, dns-resolver (the Mac's, under tun), dns, ipv6-block, probe, sub-entrypoint, sub and default.
     why: "Row 1's time rule needs a tag."
+  - at: "2026-12-24T21:20:36Z"
+    field: text
+    was: |-
+      Every routing rule carries a ruleTag of its own, naming its group, as Xray refuses two rules with one: a rule parameter's line is block-N, proxy-N or direct-N, N its line in the parameter counted from 1, blank and comment lines included; the fixed rules are dns-internal, dns-resolver (the Mac's, under tun), dns, ipv6-block, probe, sub-entrypoint, sub, time (under tun) and default.
+    why: Each time server has a rule and an outbound of its own.
 - id: 8
   grade: ASSUMED
   text: |-
@@ -206,6 +211,14 @@ decisions:
   text: |-
     The route table is tested with one name per case, each in a GeoSite list of its own (DIRECTONLY, PROXYONLY, BLOCKONLY, PROXYDIRECT in proxy and direct, EVERYWHERE in all three, and a name in none), all in one rule set; each request's route is read from its Hit route rule line under diagnostics=on, its outcome from its status.
   from: p3#3
+- id: 19
+  grade: ASSUMED
+  text: |-
+    Under tun, each time server the client asks directly has a freedom outbound of its own, time-<server>, whose redirect is that server on port 123, never the direct outbound: Xray's TUN sends all of a UDP socket's packets by the first one's rule, so by direct a page could follow a time request with packets to an address of its own and learn the machine's. The servers are hosts by their full names, and every name under pool.ntp.org goes to pool.ntp.org.
+  paths:
+  - bundles/client/templates/config.json.tmpl
+  - bundles/client/templates/darwin/config.json.tmpl
+  - bundles/client/templates/windows/config.json.tmpl
 declined:
 - from: p2#2
   at: "2026-12-14T12:15:56Z"

@@ -858,22 +858,33 @@ through 15 || { routes; die "under tun,apps with dotdash back, a plain request d
 # A time request to a known time server goes directly, one to any other name
 # through dotdash, and a rule of the user's own comes first. By the log: no
 # answer is waited for, as the runner's network may drop port 123.
-asks_time() { # <name>: the log's route for user nobody's time request to it
-  local since
-  since=$(date -u +%FT%TZ)
-  sudo -u nobody python3 -c 'import socket, sys
+time_goes() { # <name> <the log's words for its rule>: user nobody's time request to it, polled for 90 s
+  local since route end=$((SECONDS + 90))
+  while :; do
+    since=$(date -u +%FT%TZ)
+    sudo -u nobody python3 -c 'import socket, sys
 socket.socket(socket.AF_INET, socket.SOCK_DGRAM).sendto(b"\x23" + bytes(47), (sys.argv[1], 123))' "$1"
-  sleep 1 # the log written
-  sudo docker logs --since "${since}" "$(service_container xray)" 2>&1 | grep 'Hit route rule' | grep -F "for [udp:$1:123]" | tail -n 1 || true
+    sleep 1 # the log written
+    route=$(sudo docker logs --since "${since}" "$(service_container xray)" 2>&1 | grep 'Hit route rule' | grep -F "for [udp:$1:123]" | tail -n 1 || true)
+    [[ "${route}" == *"$2"* ]] && return 0
+    # A balancer names no link until a probe answers, up to a minute after a start.
+    [ "${SECONDS}" -lt "${end}" ] || die "a time request to $1 did not go by $2: ${route:-no route in the log}"
+    sleep 2
+  done
 }
-got=$(asks_time pool.ntp.org)
-[[ "${got}" == *'[time] so taking detour [direct]'* ]] || die "a time request to pool.ntp.org did not go directly: ${got:-no route in the log}"
-got=$(asks_time tun-target.test)
-[[ "${got}" == *'[default] so taking detour [dotdash-'* ]] || die "a packet to port 123 of no time server did not go through dotdash: ${got:-no route in the log}"
+time_goes pool.ntp.org '[time-pool.ntp.org] so taking detour [time-pool.ntp.org]'
+time_goes tun-target.test '[default] so taking detour [dotdash-'
+# Xray sends a socket's packets all by its first one's rule: one that asked a
+# time server and then sends elsewhere, as a page's WebRTC can, still reaches
+# that server alone.
+began
+sudo -u nobody python3 -c 'import socket, sys
+s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+for to in (("pool.ntp.org", 123), (sys.argv[1], 123), (sys.argv[1], 443)): s.sendto(b"\x23" + bytes(47), to)' "${sink}"
+sleep 1 # the sink's log written
+sealed "a socket that asked a time server first"
 printf 'DST-PORT,123\n' | sudo morzer config set --set-file proxy_rules=- >/dev/null || die "could not set proxy_rules"
-through 15 || { routes; die "with a proxy rule for port 123, a plain request did not go through TUN and dotdash"; }
-got=$(asks_time pool.ntp.org)
-[[ "${got}" == *'[proxy-1] so taking detour [dotdash-'* ]] || die "a proxy rule for port 123 did not come before the time rule: ${got:-no route in the log}"
+time_goes pool.ntp.org '[proxy-1] so taking detour [dotdash-'
 sudo morzer config unset proxy_rules >/dev/null
 echo "40-tun.sh: time requests to known time servers go directly, unless a rule says otherwise"
 

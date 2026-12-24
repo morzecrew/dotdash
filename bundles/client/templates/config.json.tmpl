@@ -108,6 +108,13 @@ names. Every link is still probed, so `morzer logs` names them all, and the
 subscription is still fetched through the fastest. */}}
 {{- $to := `"balancerTag": "dotdash"` }}{{ with trim .Parameters.link }}{{ $to = printf `"outboundTag": %q` . }}{{ end -}}
 {{- $resolver := "" }}{{ if $tun }}{{ $resolver = required "set dns_server" .Parameters.dns_server }}{{ end -}}
+{{- /* The clock: many upstreams' providers block port 123, and past two minutes
+off a server turns REALITY links away. So under tun a time request to a server
+systems ask by default goes there directly, after the user's own rules. Xray
+sends all of a socket's packets by the first one's rule, so a page could follow
+a time request with packets to an address of its own, and learn this machine's:
+each server has an outbound that sends whatever it is given to that server. */ -}}
+{{- $time := split " " "pool.ntp.org ntp.ubuntu.com 1.ntp.ubuntu.com 2.ntp.ubuntu.com 3.ntp.ubuntu.com 4.ntp.ubuntu.com ntp-bootstrap.ubuntu.com time.cloudflare.com time.google.com time1.google.com time2.google.com time3.google.com time4.google.com time.apple.com time.euro.apple.com time.asia.apple.com time-macos.apple.com time-ios.apple.com time.windows.com time.nist.gov time.android.com" -}}
 {
   {{- /* diagnostics=on logs each connection's destination and route, and
   at info the rule group (ruleTag) that took it; off logs no destination. */}}
@@ -182,6 +189,9 @@ subscription is still fetched through the fastest. */}}
     {"tag": "direct", "protocol": "freedom"{{ $mark }}}
     {{- if $tun }},
     {"tag": "dns", "protocol": "dns"{{ $mark }}}
+    {{- range $time }},
+    {"tag": "time-{{ . }}", "protocol": "freedom", "settings": {"redirect": "{{ . }}:123"}{{ $mark }}}
+    {{- end }}
     {{- end }}
     {{- if $openflux }},
     {"tag": "openflux", "protocol": "socks", "settings": {"address": "openflux", "port": 1080}}
@@ -243,12 +253,9 @@ subscription is still fetched through the fastest. */}}
       {{- $n := "" }}{{ range lines .Parameters.direct_rules }}{{ $n = printf "%s." $n }}{{ $l := replace (trim .) "\\" "\\\\" }}{{ if and $l (ne (slice $l 0 1) "#") }}
       {"type": "field", "ruleTag": "direct-{{ len $n }}", {{ template "rule" (split "\n" (print $l "\n" $mode)) }}, "outboundTag": "direct"},
       {{- end }}{{ end }}
-      {{- if $tun }}
-      {{- /* The clock: many upstreams' providers block port 123, and past two
-      minutes off a server turns REALITY links away. So time requests to the
-      servers systems ask by default go directly, after the user's own rules. */}}
-      {"type": "field", "ruleTag": "time", "network": "udp", "port": "123", "domain": ["domain:pool.ntp.org", "domain:ntp.ubuntu.com", "domain:time.apple.com", "domain:time.euro.apple.com", "domain:time.asia.apple.com", "domain:time-macos.apple.com", "domain:time-ios.apple.com", "domain:time.windows.com", "domain:time.nist.gov", "domain:time.cloudflare.com", "domain:time.google.com", "domain:time1.google.com", "domain:time2.google.com", "domain:time3.google.com", "domain:time4.google.com", "domain:time.android.com"], "outboundTag": "direct"},
-      {{- end }}
+      {{- if $tun }}{{ range $time }}
+      {"type": "field", "ruleTag": "time-{{ . }}", "network": "udp", "port": "123", "domain": ["{{ if eq . "pool.ntp.org" }}domain{{ else }}full{{ end }}:{{ . }}"], "outboundTag": "time-{{ . }}"},
+      {{- end }}{{ end }}
       {"type": "field", "ruleTag": "default", "network": "tcp,udp", {{ $to }}}
     ]
   }

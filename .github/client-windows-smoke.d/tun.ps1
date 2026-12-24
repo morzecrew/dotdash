@@ -142,14 +142,19 @@ Assert-Refused block_rules 'AND,((PROCESS-NAME,curl.exe),(PROCESS-PATH,C:\Window
 
 # A time request to a known time server goes directly, one to any other name
 # through dotdash. By the log: the runner's network may drop port 123.
-$udp = [Net.Sockets.UdpClient]::new()
-foreach ($way in @('time.windows.com', '[time] so taking detour [direct]'), @('www.example.com', '[default] so taking detour [dotdash-')) {
-  $from = (Get-ClientLog).Length
-  $null = $udp.Send([byte[]](@(0x23) + @(0) * 47), 48, $way[0], 123)
+# Past the minute a balancer may take to name a link after a start.
+# A socket each, as Xray sends all of one's packets by the first one's rule.
+foreach ($way in @('time.windows.com', '[time-time.windows.com] so taking detour [time-time.windows.com]'), @('www.example.com', '[default] so taking detour [dotdash-')) {
   $line = [regex]::Escape($way[1]) + "[^\r\n]*" + [regex]::Escape("for [udp:$($way[0]):123]")
-  Wait-For 10 "a time request to $($way[0]) goes by $($way[1])" { (Get-ClientLog $from) -match $line }
+  Wait-For 90 "a time request to $($way[0]) goes by $($way[1])" {
+    $from = (Get-ClientLog).Length
+    $udp = [Net.Sockets.UdpClient]::new()
+    $null = $udp.Send([byte[]](@(0x23) + @(0) * 47), 48, $way[0], 123)
+    $udp.Dispose()
+    Start-Sleep 1
+    (Get-ClientLog $from) -match $line
+  }
 }
-$udp.Dispose()
 'ok: under tun, time requests to known time servers go directly'
 
 # Killed, as in a crash: its TUN goes with it, and SCM starts it again after

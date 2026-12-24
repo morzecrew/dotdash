@@ -43,7 +43,7 @@ links from a device more than two minutes off.
 
     | System | Time servers |
     | --- | --- |
-    | Linux | `pool.ntp.org` and every name under it, `ntp.ubuntu.com`, `time.cloudflare.com`, `time.google.com` and `time1` to `time4.google.com` |
+    | Linux | `pool.ntp.org` and every name under it; `ntp.ubuntu.com`, `1` to `4.ntp.ubuntu.com` and `ntp-bootstrap.ubuntu.com`; `time.cloudflare.com`; `time.google.com` and `time1` to `time4.google.com` |
     | Mac, iPhone, iPad | `time.apple.com`, `time.euro.apple.com`, `time.asia.apple.com`, `time-macos.apple.com`, `time-ios.apple.com` |
     | Windows | `time.windows.com`, `time.nist.gov` |
     | Android | `time.android.com` |
@@ -52,7 +52,9 @@ links from a device more than two minutes off.
     gateway](#a-gateway-for-the-lan).
 
 - **What it reveals:** your network sees an ordinary time request, and the time
-  server sees this machine's own address.
+  server sees this machine's own address. Nothing else gets out this way: what
+  a program sends after a time request, wherever to, reaches that time server
+  alone.
 - **Your rules come first.** For time through dotdash, if your upstream carries
   it, add `DST-PORT,123` to `proxy_rules`.
 - **While Xray is down**, time requests stop too, behind the kill switch.
@@ -370,7 +372,8 @@ instead.
 
     Then run `sudo systemctl restart systemd-timesyncd`. `timesync-status` also
     names the server this machine asks. If the count stays at 0, your own network
-    blocks port 123.
+    blocks port 123. Take the lines out once you update: they come before the
+    client's own rules, which [let less out](#the-clock).
 
 - **No internet, or no names, with dotdash-client gone or Docker down:** the
   kill switch's rules remain. Remove them (`nft` is in the nftables package):

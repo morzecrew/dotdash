@@ -391,7 +391,8 @@ to the PC, use a USB stick, or read this page on a phone.
 
     Then run `w32tm /resync`. `w32tm /query /peers` says which server this PC
     asks. If the first command still prints errors, your own network blocks port
-    123.
+    123. Take the lines out once you update: they come before the client's own
+    rules, which [let less out](tun.md#the-clock).
 
 - **The time zone:** `morzer task run location --output` compares this PC's time
   zone with the exit's, and prints the `Set-TimeZone` command that would

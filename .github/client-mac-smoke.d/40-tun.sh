@@ -241,7 +241,7 @@ socket.socket(socket.AF_INET, socket.SOCK_DGRAM).sendto(b"\x23" + bytes(47), (sy
   xlog | tail -n "+$((from + 1))" | grep -E 'Hit route rule|default route for' | grep -F "udp:$1:123" | tail -n 1 || true
 }
 got=$(asks_time time.apple.com)
-[[ ${got} == *'[time] so taking detour [direct]'* ]] || die "a time request to time.apple.com did not go directly: ${got:-no route in the log}"
+[[ ${got} == *'[time-time.apple.com] so taking detour [time-time.apple.com]'* ]] || die "a time request to time.apple.com did not go directly: ${got:-no route in the log}"
 got=$(asks_time www.example.com)
 [[ ${got} == *default* ]] || die "a packet to port 123 of no time server did not go by the default route: ${got:-no route in the log}"
 echo "ok: under tun, time requests to known time servers go directly"

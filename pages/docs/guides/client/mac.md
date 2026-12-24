@@ -255,7 +255,9 @@ sudo pfctl -a com.apple/dotdash-client -F all
     ```
 
     `sudo systemsetup -getnetworktimeserver` says which server this Mac asks. If
-    `sntp` still times out, your own network blocks port 123.
+    `sntp` still times out, your own network blocks port 123. Take the lines out
+    once you update: they come before the client's own rules, which
+    [let less out](tun.md#the-clock).
 
 - **`apply` refuses a busy port:** another proxy app holds 7890. Set
   `sudo morzer config set port=7893`; Xray keeps 7891 and 7892 for itself.
