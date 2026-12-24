@@ -3,21 +3,19 @@ kept in the sealed network aggregate (its login), so nothing of them is on disk
 in the clear.
 
 forze 0.29 has passkeys, TOTP and recovery codes of its own, a sealed SQLite
-store (forze#1040), the passphrase as a knowledge factor (forze#1041) and a
-relying party per origin (forze#1042), and still doesn't fit here:
+store for them (forze#1040), the passphrase as a knowledge factor (forze#1041)
+and a relying party per origin (forze#1042). What keeps them out:
 
-- its store seals its own key once, under the master key of the day, which a
-  new passphrase replaces (app.vault): the store would not open after one;
+- that store seals its own key under the master key once and never again, so
+  the master key it was made under has to stay. A new passphrase replaces the
+  master key here (app.vault), after which the store, and every factor in it,
+  would not open;
 - the factors would leave network.sealed, so the snapshots and recovery kits;
-- the factors here don't move: its passkeys need the relying party and the
-  backup eligibility they were enrolled with, which these don't record, and
-  its recovery codes are a peppered HMAC of another alphabet, not SHA-256;
-- a passkey sign-in with no login lists no passkeys, as one that isn't
-  discoverable needs;
-- a TOTP or recovery code follows a first factor and is spent when checked, so
-  the passphrase, an Argon2id, would be checked first, or a typo in it would
-  spend a recovery code;
-- it keeps a row for every ceremony started, a stranger's too.
+- the factors here wouldn't move: forze refuses a passkey whose backup
+  eligibility isn't the one recorded at enrolment, which these don't record,
+  and its recovery codes are a peppered HMAC of another alphabet, not SHA-256;
+- a TOTP or recovery code is spent when checked, so the passphrase, an
+  Argon2id, would be checked first, or a typo in it would spend a recovery code.
 
 The methods are named as forze's ports. There is one operator, so they take
 no identity.

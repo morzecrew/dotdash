@@ -3,10 +3,12 @@ through it, its own loopback excepted."""
 
 import json
 import os
+import socket
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
+from dotdash_manager.adapters.bucket import S3
 from dotdash_manager.api.app import outbound
 from dotdash_manager.app import hint
 
@@ -61,3 +63,30 @@ def test_the_hint_update_goes_through_the_proxy(env):
     finally:
         server.shutdown()
     assert seen == ["POST http://auth.example.org/update HTTP/1.1"]
+
+
+def test_a_snapshot_goes_to_the_bucket_through_a_socks_proxy(env):
+    """A SOCKS5 proxy (RFC 1928) that plays the object store itself."""
+    asked = []
+
+    def serve(server):
+        c, _ = server.accept()
+        with c, c.makefile("rb") as r:
+            r.read(r.read(2)[1])
+            c.sendall(b"\x05\x00")
+            r.read(4)
+            asked.append(r.read(r.read(1)[0]).decode())
+            r.read(2)
+            c.sendall(b"\x05\x00\x00\x01" + bytes(6))
+            asked.append(r.readline().decode().strip())
+            headers = [line.lower().split(b":") for line in iter(r.readline, b"\r\n")]
+            asked.append(r.read(int(next(v for k, v, *_ in headers if k == b"content-length"))))
+            c.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n")
+
+    with socket.create_server(("127.0.0.1", 0)) as server:
+        t = threading.Thread(target=serve, args=(server,), daemon=True)
+        t.start()
+        outbound(f"socks5h://127.0.0.1:{server.getsockname()[1]}")
+        S3("b", "net", {"access_key_id": "a", "secret_access_key": "s", "endpoint": "http://s3.example.net"}).put("x", b"sealed")
+        t.join(5)
+    assert asked == ["s3.example.net", "PUT /b/net/backups/manager/x HTTP/1.1", b"sealed"]

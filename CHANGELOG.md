@@ -35,6 +35,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The manager's own snapshots reach the bucket and its mirror through a `socks5://` or `socks5h://` proxy (`--proxy`, or the `proxy` secret). Until now they went through an `http://` one alone, and failed with "not reachable" behind SOCKS.
+
 - Subscriptions: UDP over a REALITY link stays on a few connections in apps that run Xray 26.12.22 or later, which ignores the setting sent until now. Without this, those apps open a connection for each UDP flow. Older Xray works as before.
 
 ## [0.41.0] - 2026-12-20
