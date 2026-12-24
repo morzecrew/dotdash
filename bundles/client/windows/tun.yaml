@@ -1,9 +1,14 @@
 # The tun profile on Windows: Xray takes every IPv4 connection of the PC
 # through its TUN, the Wintun adapter dotdash
-# (templates/windows/config.json.tmpl), so apps need no proxy settings. No
-# kill switch yet: while Xray is down, traffic leaves directly. Layered over
-# windows/services.yaml: environment by key.
+# (templates/windows/config.json.tmpl), so apps need no proxy settings, and
+# the kill switch's filters let nothing leave around it while Xray restarts or
+# is down, unless killswitch is off. Layered over windows/services.yaml:
+# environment by key.
 services:
+  killswitch:
+    environment:
+      KILLSWITCH: ${DOTDASH_CLIENT_PARAM_KILLSWITCH:-on}
+
   xray:
     # Making a Wintun adapter, its routes and its filters takes an
     # administrator's token, which a virtual account has not. What Xray writes
@@ -16,3 +21,6 @@ services:
       # answers, and directly from Xray's own socket outside the TUN while
       # none does, the one way out a fresh install has.
       XRAY_SUBSCRIPTION_PROXY: socks5h://127.0.0.1:7892
+      # The kill switch lets the PC's guests, such as WSL2, in only while the
+      # TUN is up: the entrypoint has it hold them before it stops Xray.
+      XRAY_KILLSWITCH: 127.0.0.1:7895

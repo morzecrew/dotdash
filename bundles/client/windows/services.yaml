@@ -3,8 +3,30 @@
 # Each value under args and environment is interpolated from morzer's
 # variables (DOTDASH_CLIENT_*); every other field is taken as written.
 #
-# The proxy port alone; the tun profile adds the TUN (windows/tun.yaml).
+# The proxy port alone; the tun profile adds the TUN and turns the kill switch
+# on (windows/tun.yaml).
 services:
+  # The kill switch: filters in the Windows Filtering Platform that let
+  # nothing leave this PC around Xray's TUN, from its next boot on too
+  # (platform-images, images/xray, "The kill switch"). Off here, which takes
+  # them out, so leaving the tun profile does. Stopping it leaves them, as on
+  # a Mac, and here they outlive a reboot. It lets out the xray.exe beside it,
+  # so a new image moves both.
+  killswitch:
+    program: {image: xray, path: killswitch.exe}
+    args: [run]
+    user: LocalSystem
+    restart: always
+    environment:
+      KILLSWITCH: "off"
+      # Read when it is off too, so a wrong entry fails config set under any
+      # profile.
+      BYPASS: ${DOTDASH_CLIENT_PARAM_BYPASS:-}
+      KILLSWITCH_LISTEN: 127.0.0.1:7895
+    health:
+      # Open once the filters are in, or out: Xray starts only then.
+      - {type: tcp, address: "127.0.0.1:7895"}
+
   # Xray, through the image's entrypoint, which resolves the config's file
   # references, keeps the subscription current and restarts Xray on it. It
   # runs Xray as its child and stops it with Ctrl+Break. Under its own
@@ -14,6 +36,7 @@ services:
   xray:
     program: {image: xray, path: xray-entrypoint.exe}
     args: [run]
+    depends_on: [killswitch]
     restart: always
     # Room for the entrypoint's own 10 s wait on Xray.
     stop_timeout: 15s

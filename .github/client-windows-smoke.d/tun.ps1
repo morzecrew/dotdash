@@ -1,9 +1,10 @@
 # The tun profile on Windows: with no proxy settings, a program's connection
 # and its DNS lookup go through dotdash, and nothing leaves by the uplink
 # around it while Xray runs, IPv6 included; direct rules match names and ask
-# dns_server; rules name programs, which proxy mode refuses; Xray killed comes back with its TUN, and meanwhile, with no kill
-# switch yet, the PC goes out directly; and the profile can be set and unset,
-# each account starting on what the other wrote. The rig is rig.ps1's.
+# dns_server; rules name programs, which proxy mode refuses; Xray killed comes
+# back with its TUN; and the profile can be set and unset, each account
+# starting on what the other wrote. The kill switch is on beside it, and
+# killswitch.ps1's to check. The rig is rig.ps1's.
 . "$PSScriptRoot\rig.ps1"
 
 Start-Rig
@@ -139,8 +140,8 @@ Assert-Refused block_rules 'AND,((PROCESS-PATH,Rig Tools\rig curl.exe),(DOMAIN,a
 Assert-Refused block_rules 'AND,((PROCESS-NAME,curl.exe),(PROCESS-PATH,C:\Windows\))' 'an AND rule holds at most one domain, one IP, one port and one app condition, as one Xray rule does: '
 'ok: a rule for a program that could not match is refused, and so is leaving tun while one is set'
 
-# Killed, as in a crash: its TUN goes with it, the PC goes out directly, and
-# SCM starts it again after 5 s.
+# Killed, as in a crash: its TUN goes with it, and SCM starts it again after
+# 5 s.
 Get-ClientProcess | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
 Wait-For 4 'with Xray killed, the adapter is gone' { -not (Get-NetAdapter dotdash -ErrorAction Ignore) }
 Wait-For 60 'with Xray killed, SCM brings the TUN back' { (Get-NetAdapter dotdash -ErrorAction Ignore).Status -eq 'Up' }

@@ -72,20 +72,21 @@ nothing leaks records any packet that leaves around dotdash, rather than
 waiting for a request to fail. **Designed** means the kill switch is built
 for it, but no test checks it.
 
-| Under `tun` | Linux | Linux, as a gateway | Mac |
-|---|---|---|---|
-| Xray up: every connection and DNS query goes through Xray | tested | tested | tested |
-| Xray stopped | tested | tested | tested |
-| Xray killed | tested | — | tested |
-| No links in the subscription | tested | — | tested |
-| The kill switch and Xray both restarting, as in an update | tested | — | tested |
-| From boot, before Xray starts | tested | — | designed |
-| DNS to any resolver while Xray is down | tested | tested | tested |
-| IPv6 | tested | tested | designed |
-| A mesh VPN's own traffic while Xray is down | tested | — | tested |
-| `bypass` lets around only what it names | tested | — | tested |
-| `killswitch=off`, then on again | tested | — | tested |
-| A program that binds its sockets to the network interface | tested | — | tested |
+| Under `tun` | Linux | Linux, as a gateway | Mac | Windows |
+|---|---|---|---|---|
+| Xray up: every connection and DNS query goes through Xray | tested | tested | tested | tested |
+| Xray stopped | tested | tested | tested | tested |
+| Xray killed | tested | — | tested | tested |
+| No links in the subscription | tested | — | tested | tested |
+| The kill switch and Xray both restarting, as in an update | tested | — | tested | tested |
+| From boot, before Xray starts | tested | — | designed | designed |
+| DNS to any resolver while Xray is down | tested | tested | tested | tested |
+| IPv6 | tested | tested | designed | tested |
+| A mesh VPN's own traffic while Xray is down | tested | — | tested | tested |
+| `bypass` lets around only what it names | tested | — | tested | tested |
+| `killswitch=off`, then on again | tested | — | tested | tested |
+| A program that binds its sockets to the network interface | tested | — | tested | tested |
+| WSL2 | — | — | — | tested |
 
 - From boot is tested by running the step morzer runs at boot by hand, not
   by rebooting: that it runs before the network comes up is designed.
@@ -98,6 +99,17 @@ for it, but no test checks it.
   before anything else, but the tests don't reboot the Mac.
 - On a Mac, IPv6 is designed: the TUN takes IPv4 only and the kill switch
   drops IPv6 going out, but the tests' Mac has no IPv6 route to check it on.
+- On Windows, from boot is designed: the tests check that the filters are in
+  place for the next boot, but don't reboot. Cold boots of a Windows 11
+  virtual machine, recorded from outside it, let nothing out but the LAN's own
+  traffic.
+- On Windows, `bypass`'s `tailscale` is tested with stand-ins for Tailscale's
+  daemon and network.
+- On Windows, WSL2 is tested: through dotdash while Xray is up, IPv4 alone, and
+  nowhere while it's stopped or killed. A virtual machine on the Default Switch
+  gets out the same way: tried by hand, not by the tests. The
+  [Windows guide](windows.md#virtual-machines-wsl-and-a-hotspot) says how fast
+  they stop, and what the kill switch can't hold.
 
 ### From boot
 

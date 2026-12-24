@@ -133,7 +133,7 @@ decisions:
 - id: 14
   grade: ASSUMED
   text: |-
-    client-windows.yml, on windows-latest, installs morzer with install.ps1, runs release verify --render-check on bundles/client, inits the client from the checkout's bundles/client in dev mode with --allow-unencrypted-disk, and checks that its services run, that Xray runs under its virtual account as the entrypoint's child, that ports 7890 and 7891 answer, that Xray's config is under %ProgramData%\morzer\etc\dotdash-client\xray and nothing is under C:\etc\dotdash-client, what proxy-config prints, and that removal leaves no service. It also runs the payload's xray.exe as a stand-in server on the runner's loopback, its way out bound to the uplink, and proves under tun that a program's plain connection and DNS lookup go through it and that no packet for a sink address leaves by the uplink.
+    client-windows.yml, on windows-latest, installs morzer with install.ps1, runs release verify --render-check on bundles/client, inits the client from the checkout's bundles/client in dev mode with --allow-unencrypted-disk, and checks that its services run, that Xray runs under its virtual account as the entrypoint's child, that ports 7890 and 7891 answer, that Xray's config is under %ProgramData%\morzer\etc\dotdash-client\xray and nothing is under C:\etc\dotdash-client, what proxy-config prints, and that removal leaves no service. It also runs the payload's xray.exe as a stand-in server on the runner's loopback, its way out bound to the uplink, and proves under tun that a program's plain connection and DNS lookup go through it and that no packet for a sink address leaves by the uplink. Under tun the job also proves, by what a capture on the uplink shows, that with Xray stopped nothing leaves but to the LAN, IPv6 and DNS included; that config set refuses a wrong bypass, and app: and tailscale (by stand-ins) let out what row 23 names and nothing else, with Xray up and down; that killswitch-off, killswitch=off and leaving the profile leave nothing in WFP; that morzer stop leaves the filters; that the guide's PowerShell takes them out; and that a removal after killswitch-off leaves nothing.
   history:
   - at: "2026-12-21T23:39:54Z"
     field: text
@@ -170,6 +170,13 @@ decisions:
     why: |-
       The owner accepted it on 2026-12-23. The server rig needs Linux containers, but xray.exe can be the server.
     from: p2#2
+  - at: "2026-12-23T22:46:22Z"
+    field: text
+    was: |-
+      client-windows.yml, on windows-latest, installs morzer with install.ps1, runs release verify --render-check on bundles/client, inits the client from the checkout's bundles/client in dev mode with --allow-unencrypted-disk, and checks that its services run, that Xray runs under its virtual account as the entrypoint's child, that ports 7890 and 7891 answer, that Xray's config is under %ProgramData%\morzer\etc\dotdash-client\xray and nothing is under C:\etc\dotdash-client, what proxy-config prints, and that removal leaves no service. It also runs the payload's xray.exe as a stand-in server on the runner's loopback, its way out bound to the uplink, and proves under tun that a program's plain connection and DNS lookup go through it and that no packet for a sink address leaves by the uplink.
+    why: |-
+      The owner accepted it on 2026-12-24: the client's job holds the kill switch too.
+    from: p3#10
 - id: 15
   grade: ASSUMED
   text: |-
@@ -242,9 +249,16 @@ decisions:
 - id: 24
   grade: ASSUMED
   text: |-
-    The first dotdash release that lists windows, v0.42.0, ships with all three phases built, not with proxy mode alone; the owner's run of TUN and the kill switch on a real Windows 11 machine comes before it. This supersedes section 4's goal that each phase ships on its own.
+    The first dotdash release that lists windows, v0.42.0, ships with all three phases built, not with proxy mode alone. A run of TUN and the kill switch on Windows 11 comes before it, in a virtual machine with Secure Boot, a TPM and BitLocker, against the owner's real server, its packets recorded from outside the guest, across a reboot, a kill of Xray, an update and a removal. This supersedes section 4's goal that each phase ships on its own.
   paths:
   - bundles/client/manifest.yaml
+  history:
+  - at: "2026-12-23T22:46:22Z"
+    field: text
+    was: |-
+      The first dotdash release that lists windows, v0.42.0, ships with all three phases built, not with proxy mode alone; the owner's run of TUN and the kill switch on a real Windows 11 machine comes before it. This supersedes section 4's goal that each phase ships on its own.
+    why: |-
+      The owner chose on 2026-12-23 to run the check in a VM rather than on a separate PC.
 - id: 25
   grade: ASSUMED
   text: |-
@@ -258,10 +272,64 @@ decisions:
 - id: 27
   grade: ASSUMED
   text: |-
-    While Xray runs under tun on Windows, no program but Xray sends IPv6 outside the TUN, except to the LAN: private, link-local and multicast addresses, as on Linux and a Mac, with DNS there still blocked. autoSystemWfpBlockLeak is ["dns", "[::/0]:allexceptlan"], which P3 sets and tests.
+    While Xray runs under tun on Windows, no program but Xray sends IPv6 outside the TUN, except link-local and multicast, as on a Mac, with DNS there still blocked, and with killswitch=off private addresses too. autoSystemWfpBlockLeak is ["dns", "[::/0]:allexceptlan"].
   paths:
   - "bundles/client/templates/windows/**"
   from: p2#7
+  history:
+  - at: "2026-12-23T22:46:03Z"
+    field: text
+    was: |-
+      While Xray runs under tun on Windows, no program but Xray sends IPv6 outside the TUN, except to the LAN: private, link-local and multicast addresses, as on Linux and a Mac, with DNS there still blocked. autoSystemWfpBlockLeak is ["dns", "[::/0]:allexceptlan"], which P3 sets and tests.
+    why: |-
+      Row 9 and the Mac's kill switch let out link-local and multicast IPv6, not fc00::/7. The owner chose on 2026-12-24 to keep Windows like the Mac.
+    from: p3#9
+- id: 28
+  grade: ASSUMED
+  text: |-
+    Guests of the PC's virtual switches behind Windows' NATs (WSL2's NAT mode, the Default Switch, NAT and internal switches) go through dotdash while Xray's TUN is up, by IPv4 alone, and nowhere while it is down. Persistent and boot-time filters in the same sublayer block IPv4 and IPv6 frames coming in on every adapter whose MAC address is in Hyper-V's range, 00-15-5D, less the PC's own card as a virtual machine, and on the one with 192.168.137.1; a permit for IPv4 frames lives only while killswitch.exe runs and the TUN has the default route, never persistent nor boot-time, names the 00-15-5D adapters that have an IPv4 address, as a guests' gateway has, and goes as fast as Xray's end can be seen. The time it takes at a kill of Xray is measured by the tests and stated in the guide. Held with Xray up too: WSL2's mirrored mode, a hotspot and IP forwarding. Not held, and the guide says so: a virtual machine on an external virtual switch and a program with a network driver of its own. A guest's traffic to the PC's own networks, DNS to a resolver there included, and by any route nearer than the TUN's goes by Windows' routes, around dotdash, as no filter on frames tells a destination; row 9's block of DNS is for the PC's own programs. A Windows container in process isolation reaches the local network alone. The guide says each.
+  paths:
+  - "bundles/client/windows/**"
+  from: p3#21
+  history:
+  - at: "2026-12-24T03:22:57Z"
+    field: text
+    was: |-
+      Guests that the PC shares its connection with, by Windows' NATs (WSL2's NAT and mirrored modes, Hyper-V's Default Switch, NAT and internal switches, a hotspot), go through dotdash while Xray's TUN is up, by IPv4 alone, and nowhere while it is down. Persistent and boot-time filters in the same sublayer block IPv4 and IPv6 frames coming in on every adapter whose MAC address is in Hyper-V's range, 00-15-5D, less the PC's own card as a virtual machine, and on the one with 192.168.137.1; a permit for IPv4 frames there lives only while killswitch.exe runs and the TUN is up, never persistent nor boot-time, and goes as fast as Xray's end can be seen. The time it takes at a kill of Xray is measured by the tests and stated in the guide. IP forwarding layers stay blocked. Not held, and the guide says so: a virtual machine on an external virtual switch and a program with a network driver of its own.
+    why: |-
+      The owner accepted it on 2026-12-24. Mirrored mode leaks at every start of Xray, and a hotspot stops Xray's own way out.
+    from: p3#27
+  - at: "2026-12-24T03:22:57Z"
+    field: text
+    was: |-
+      Guests of the PC's virtual switches behind Windows' NATs (WSL2's NAT mode, the Default Switch, NAT and internal switches) go through dotdash while Xray's TUN is up, by IPv4 alone, and nowhere while it is down. Persistent and boot-time filters in the same sublayer block IPv4 and IPv6 frames coming in on every adapter whose MAC address is in Hyper-V's range, 00-15-5D, less the PC's own card as a virtual machine, and on the one with 192.168.137.1; a permit for IPv4 frames lives only while killswitch.exe runs and the TUN has the default route, never persistent nor boot-time, names the 00-15-5D adapters that have an IPv4 address, as a guests' gateway has, and goes as fast as Xray's end can be seen. The time it takes at a kill of Xray is measured by the tests and stated in the guide. Held with Xray up too: WSL2's mirrored mode, a hotspot and IP forwarding. Not held, and the guide says so: a virtual machine on an external virtual switch and a program with a network driver of its own.
+    why: |-
+      The owner accepted it on 2026-12-24. The alternative was to hold every guest.
+    from: p3#30
+- id: 29
+  grade: ASSUMED
+  text: |-
+    killswitch.exe run listens on 127.0.0.1:7895 (KILLSWITCH_LISTEN) only once its filters are in, or out with KILLSWITCH=off. The killswitch service's tcp health check reads that port and xray depends_on killswitch, so Xray never starts beside a kill switch that failed to install; run then exits 1 and SCM starts it again after 5 s, the filters there were left as they are. A manifest http check for windows alone, killswitch-windows, asks the same port: 503 while bypass has a wrong entry, which config set then undoes, or once killswitch-off took the filters out
+  from: p3#4
+- id: 30
+  grade: ASSUMED
+  text: |-
+    The kill switch's filters have fixed keys, b4f12f2c-0100-4e77-a00b-bde370e4a4cb to b4f12f2c-01ff-..., the provider ...-0000-... and the sublayer ...-0001-..., and each new set takes the half of the range the old one does not hold. The guide deletes the whole range by PowerShell alone, for a PC whose client was removed first
+  from: p3#5
+- id: 31
+  grade: ASSUMED
+  text: |-
+    While Xray runs, what bypass names goes around dotdash by IPv4 alone; while it is down, by IPv6 too. With tailscale in bypass, autoSystemWfpBlockLeak's dns covers every IPv4 address but 100.64.0.0/10, where the kill switch still drops DNS to all but 100.100.100.100, and tailscale.com and tailscale.io get real addresses from dns_server. A program app: names has no DNS of its own, with Xray up or down: Windows looks its names up through dotdash, which gives fake addresses, and those go through dotdash
+  from: p3#6
+- id: 32
+  grade: ASSUMED
+  text: |-
+    killswitch.exe takes guests' permit out when a thread of Xray's has ended and Windows marks the process as ending, when the TUN loses the default route, and at POST /hold on KILLSWITCH_LISTEN, which the entrypoint sends before it stops Xray (XRAY_KILLSWITCH). Two routes to the loopback, for each half of IPv4, stand while it does; a start and killswitch-off delete any left
+  from: p3#28
+- id: 33
+  grade: ASSUMED
+  text: |-
+    Row 9's DHCP permit covers a guest asking this PC's DHCP server for an address: UDP from 0.0.0.0 port 68 to port 67 here (p3#32). Without it a machine on Hyper-V's Default Switch gets no lease.
 declined:
 - from: p1#18
   at: "2026-12-22T15:53:58Z"
@@ -271,3 +339,9 @@ declined:
   at: "2026-12-22T15:53:58Z"
   why: |-
     The row stands as written: morzer 0.28.0 fixes what blocked it, and min_manager_version names it (row 21).
+- from: p3#2
+  at: "2026-12-23T22:46:03Z"
+  why: Superseded by p3#21, which says so.
+- from: p3#3
+  at: "2026-12-23T22:46:03Z"
+  why: Superseded by p3#21, which says so.

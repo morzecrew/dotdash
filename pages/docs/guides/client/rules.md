@@ -130,8 +130,9 @@ fsutil hardlink list (Get-Process -Id <pid>).Path
 - **Only this computer's own programs.** A device that uses its proxy port, or
   a container or virtual machine on it, can't be matched by its program.
 - **A direct rule still needs the client.** It stops when the client does, and
-  a kill switch then blocks the program too. On a Mac, only
-  [`bypass`](mac.md#a-mesh-vpn), for a whole group, goes around it.
+  a kill switch then blocks the program too. Only `bypass` goes around that:
+  [on a Mac](mac.md#a-mesh-vpn) for a whole group, and
+  [on Windows](windows.md#a-mesh-vpn) for one program, by `app:` and its path.
 - **On Windows, `tun` stays while one is set.** Take the rule out before you
   leave the profile, or the change is refused.
 - **Name lookups are the system's**, not the program's. The rule takes the

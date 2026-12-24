@@ -4,7 +4,9 @@
 # checks that Xray runs under its own virtual account, the proxy and probe
 # ports answer, the proxy-config task prints the settings, the tun profile
 # takes a program's connections and DNS through a stand-in server on the
-# runner (.github/client-windows-smoke.d), and removal takes the services.
+# runner, the kill switch lets nothing out around it
+# (.github/client-windows-smoke.d), and removal takes the services and leaves
+# no filter.
 # bundle-ci has no Windows leg.
 name: client-windows
 
@@ -34,7 +36,7 @@ env:
 jobs:
   install:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     permissions:
       contents: read
     defaults:
@@ -109,31 +111,42 @@ jobs:
           $out = (morzer task run proxy-config --output '--' 192.0.2.10) -join "`n"
           if ($LASTEXITCODE -ne 0 -or $out -notmatch '(?m)^socks5h://dotdash:.+@192\.0\.2\.10:7890$') { throw 'on 0.0.0.0, no URL with the password' }
           'ok: proxy-config prints the plain URL on 127.0.0.1, and one with the password on 0.0.0.0'
-      # While the TUN is up the runner's own connections go through it, so
-      # whatever happens it is down before the next step.
+      # While the TUN is up the runner's own connections go through it, and with
+      # the kill switch in they go nowhere while it is down, so whatever happens
+      # both are gone before the next step.
       - name: The tun profile
         timeout-minutes: 15
         run: .github/client-windows-smoke.d/tun.ps1
-      - name: No TUN from here on
-        if: always()
+      - name: The kill switch
+        timeout-minutes: 20
+        run: .github/client-windows-smoke.d/killswitch.ps1
+      - name: No TUN and no kill switch from here on
+        if: failure()
         run: |
-          if (Get-NetAdapter dotdash -ErrorAction Ignore) {
-            Get-Service 'Morzer.*.xray' | Stop-Service -Force
-            Get-Process xray-entrypoint, xray -ErrorAction Ignore | Stop-Process -Force
-          }
+          Get-Service 'Morzer.*' | Stop-Service -Force
+          Get-Process xray-entrypoint, xray, killswitch -ErrorAction Ignore | Stop-Process -Force
+          & (Get-Item "$env:ProgramData\morzer\opt\*\images\xray\*\killswitch.exe").FullName off
           pktmon stop | Out-Null
           exit 0
       - name: doctor
         run: morzer doctor; exit 0
+      # From under tun, as the guide removes it.
       - name: Remove
         run: |
           $ErrorActionPreference = 'Stop'
+          Get-Process xray | Where-Object { $_.Parent.Name -ne 'xray-entrypoint' } | Stop-Process -Force # the rig's
+          morzer config set installation.profile=tun
+          if ($LASTEXITCODE -ne 0) { throw "config set exited $LASTEXITCODE" }
+          morzer task run killswitch-off --output
+          if ($LASTEXITCODE -ne 0) { throw "killswitch-off exited $LASTEXITCODE" }
           $id = (morzer status --json | ConvertFrom-Json).data.installation_id
           morzer installation remove --force --purge --confirm $id
           if ($LASTEXITCODE -ne 0) { throw "installation remove exited $LASTEXITCODE" }
           if (Get-Service 'Morzer.*' -ErrorAction SilentlyContinue) { throw 'a service outlived the removal' }
           if (Get-NetAdapter dotdash -ErrorAction SilentlyContinue) { throw 'the adapter outlived the removal' }
-          'ok: the services are gone'
+          netsh wfp show state file="$env:RUNNER_TEMP\state.xml" | Out-Null
+          if (Select-String -Quiet -Path "$env:RUNNER_TEMP\state.xml" -Pattern 'b4f12f2c-') { throw "the kill switch's filters outlived the removal" }
+          'ok: the services are gone, and the kill switch with them'
       - name: The services' logs
         if: failure()
         run: Get-ChildItem "$env:ProgramData\morzer\var\lib\*\logs", "$env:RUNNER_TEMP\client-windows-rig" -Recurse -Include *.log, *.err, traffic.txt -ErrorAction SilentlyContinue | ForEach-Object { "--- $($_.FullName)"; Get-Content $_.FullName -Tail 120 }
