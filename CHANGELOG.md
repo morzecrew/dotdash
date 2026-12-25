@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Client:** on a Mac, waking from a sleep of 30 seconds or more restarts Xray, which went on using dead connections for up to a minute. Apps' open connections through dotdash are cut at the wake, and with `killswitch=off` traffic can leave directly for a moment.
+
+- **Client:** on a Mac, a TCP connection to a server that stops answering is given up after about 15 seconds, as on Linux.
+
 ## [0.43.0] - 2026-12-25
 
 ### Added

@@ -265,7 +265,7 @@ images:
   # Its darwin/arm64 manifest is marked a native payload (platform-images,
   # images/xray, "On a Mac"): xray, xray-entrypoint and the geodata. So is
   # its windows/amd64 one ("On Windows"), with wintun.dll and killswitch.exe.
-  xray: ghcr.io/morzecrew/xray:26.12.22@sha256:be4984bb4bff25f29daf2715281f526e40568545a632f208890da5f3c4d7ce0c
+  xray: ghcr.io/morzecrew/xray:26.12.22@sha256:3c49b7a69ff44fc5a612637bf2468cc847d9059aacbca4b61f9c318939c17b45
   # The openflux profile's client (platform-images, images/openflux).
   openflux: ghcr.io/morzecrew/openflux:0.17.1@sha256:fce40865b7407cf98f74c9dc26f6ec81ec785cc1decdfc8f4432af76938f4163
 

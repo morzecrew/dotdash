@@ -89,6 +89,11 @@ Two launchd services, as root:
   them. Xray's own lookups, of dotdash's servers and of what
   [direct rules](rules.md) send around it, go straight to `dns_server`.
 
+After a sleep of 30 seconds or more, Xray restarts as soon as the Mac is back
+on a network: its connections died meanwhile, and it would go on using them
+for up to a minute. Apps' open connections through dotdash, SSH included, are
+cut. The Xray log says `the Mac slept for`.
+
 IPv6 does not go through dotdash. AAAA lookups get no answer, so apps use
 IPv4, and the kill switch drops the rest.
 
@@ -105,7 +110,7 @@ macOS's own `/etc/pf.conf` evaluates. Out of the Mac they let through:
 - DHCP and the LAN: the private ranges, link-local and multicast.
 
 Everything else is dropped, DNS to any other server included. So while Xray
-restarts, on a new subscription or after a crash, nothing leaves around
+restarts, on a new subscription, a wake or a crash, nothing leaves around
 dotdash. `doctor` checks the rules are in place.
 
 To turn it off and on:
