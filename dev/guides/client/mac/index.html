@@ -2569,6 +2569,10 @@ it on morzer 0.28; everything else works as usual.</p>
   them. Xray's own lookups, of dotdash's servers and of what
   <a href="../rules/">direct rules</a> send around it, go straight to <code>dns_server</code>.</li>
 </ul>
+<p>After a sleep of 30 seconds or more, Xray restarts as soon as the Mac is back
+on a network: its connections died meanwhile, and it would go on using them
+for up to a minute. Apps' open connections through dotdash, SSH included, are
+cut. The Xray log says <code>the Mac slept for</code>.</p>
 <p>IPv6 does not go through dotdash. AAAA lookups get no answer, so apps use
 IPv4, and the kill switch drops the rest.</p>
 <h2 id="the-kill-switch">The kill switch<a class="headerlink" href="#the-kill-switch" title="Permanent link">&para;</a></h2>
@@ -2583,7 +2587,7 @@ macOS's own <code>/etc/pf.conf</code> evaluates. Out of the Mac they let through
 <li>DHCP and the LAN: the private ranges, link-local and multicast.</li>
 </ul>
 <p>Everything else is dropped, DNS to any other server included. So while Xray
-restarts, on a new subscription or after a crash, nothing leaves around
+restarts, on a new subscription, a wake or a crash, nothing leaves around
 dotdash. <code>doctor</code> checks the rules are in place.</p>
 <p>To turn it off and on:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="nv">killswitch</span><span class="o">=</span>off<span class="w">    </span><span class="c1"># traffic leaves directly while Xray is down</span>
