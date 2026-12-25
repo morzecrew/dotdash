@@ -24,7 +24,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  MORZER_VERSION: "0.29.0"
+  MORZER_VERSION: "0.30.0"
 
 jobs:
   verify:
