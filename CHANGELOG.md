@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.43.1] - 2026-12-26
+
 ### Fixed
 
 - **Client:** on a Mac, waking from a sleep of 30 seconds or more restarts Xray, which went on using dead connections for up to a minute. Apps' open connections through dotdash are cut at the wake, and with `killswitch=off` traffic can leave directly for a moment.
@@ -1665,7 +1667,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `scripts/bootstrap.sh` prepares a fresh Debian or Ubuntu server: Docker, sops, age and morzer, unattended security updates, and SSH with keys only once an authorized key exists.
 
-[Unreleased]: https://github.com/morzecrew/dotdash/compare/v0.43.0...HEAD
+[Unreleased]: https://github.com/morzecrew/dotdash/compare/v0.43.1...HEAD
+[0.43.1]: https://github.com/morzecrew/dotdash/compare/v0.43.0...v0.43.1
 [0.43.0]: https://github.com/morzecrew/dotdash/compare/v0.42.0...v0.43.0
 [0.42.0]: https://github.com/morzecrew/dotdash/compare/v0.41.0...v0.42.0
 [0.41.0]: https://github.com/morzecrew/dotdash/compare/v0.40.0...v0.41.0
