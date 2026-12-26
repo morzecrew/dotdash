@@ -1,4 +1,10 @@
-# dotdash-relay 0.43.0
+# dotdash-relay 0.43.1
+
+**Nothing changes on a relay.** This release fixes the client on a Mac. The Xray image is rebuilt for it, with the same Xray 26.12.22, so Xray restarts once.
+
+Nothing needs doing before updating from 0.43.0, and `morzer rollback` back to it works.
+
+## What 0.43.0 brought
 
 **Deleting a device cuts that device alone.** The relay used to restart Xray for one that was connected, which dropped every device's connections. Now the others stay connected.
 
@@ -10,7 +16,7 @@ Like 0.42, it needs morzer 0.24.0 or later. Nothing needs doing before updating 
 
 ```sh
 sudo morzer update --stage
-sudo morzer update --to 0.43.0
+sudo morzer update --to 0.43.1
 ```
 
 Every change is in the [changelog](https://morzecrew.github.io/dotdash/latest/reference/changelog/).
