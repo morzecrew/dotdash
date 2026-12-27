@@ -185,7 +185,7 @@ each server has an outbound that sends whatever it is given to that server. */ -
   compose/tun.yaml). */}}
   {{- $mark := "" }}{{ if $tun }}{{ $mark = `, "streamSettings": {"sockopt": {"mark": 11821}}` }}{{ end }}
   "outbounds": [
-    {"tag": "block", "protocol": "blackhole"},
+    {"tag": "block", "protocol": "freedom", "settings": {"firewall": [{"action": "block", "delay": 0, "logLevel": "none"}]}},
     {"tag": "direct", "protocol": "freedom"{{ $mark }}}
     {{- if $tun }},
     {"tag": "dns", "protocol": "dns"{{ $mark }}}

@@ -29,7 +29,7 @@ as templates cannot drop a file; only the openvpn profile mounts it.
     {"tag": "tun5", "protocol": "freedom", "streamSettings": {"sockopt": {"interface": "tun5"}}},
     {"tag": "tun6", "protocol": "freedom", "streamSettings": {"sockopt": {"interface": "tun6"}}},
     {"tag": "tun7", "protocol": "freedom", "streamSettings": {"sockopt": {"interface": "tun7"}}},
-    {"tag": "block", "protocol": "blackhole"}
+    {"tag": "block", "protocol": "freedom", "settings": {"firewall": [{"action": "block", "delay": 0, "logLevel": "none"}]}}
   ],
   "routing": {
     "rules": [

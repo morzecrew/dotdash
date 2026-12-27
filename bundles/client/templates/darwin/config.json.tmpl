@@ -150,7 +150,7 @@ subscription is still fetched through the fastest. */}}
   link. While the subscription has given no links yet, block takes it: so
   nothing leaves around dotdash. */}}
   "outbounds": [
-    {"tag": "block", "protocol": "blackhole"},
+    {"tag": "block", "protocol": "freedom", "settings": {"firewall": [{"action": "block", "delay": 0, "logLevel": "none"}]}},
     {"tag": "direct", "protocol": "freedom"},
     {"tag": "dns", "protocol": "dns"},
     {"tag": "resolver", "protocol": "freedom", "settings": {"redirect": "{{ $resolver }}:53"}}

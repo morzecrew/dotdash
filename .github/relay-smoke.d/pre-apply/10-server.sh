@@ -75,7 +75,7 @@ fi
 
 # The stand-in server; its internal names go to the stand-in listener, for a
 # relay's user alone, as a server's Xray hands them to its Caddy: a private
-# address, which freedom refuses unless a final rule allows it.
+# address, which freedom refuses unless a firewall rule allows it.
 jq -n --argjson clients "${clients}" --arg key "${private}" --arg sid "${sid}" --arg path "${path}" '
   {log: {loglevel: "warning"},
    inbounds: [{listen: "0.0.0.0", port: 9443, protocol: "vless",
@@ -88,8 +88,8 @@ jq -n --argjson clients "${clients}" --arg key "${private}" --arg sid "${sid}" -
        {target: "www.gstatic.com:443", serverNames: ["www.gstatic.com"], privateKey: $key, shortIds: [$sid]},
        xhttpSettings: {path: $path, mode: "auto"}}}],
    outbounds: [{protocol: "freedom"},
-     {tag: "sub", protocol: "freedom", settings: {redirect: "relay-rig-web:8085", finalRules: [{action: "allow"}]}},
-     {tag: "block", protocol: "blackhole"}],
+     {tag: "sub", protocol: "freedom", settings: {redirect: "relay-rig-web:8085", firewall: [{action: "allow"}]}},
+     {tag: "block", protocol: "freedom", settings: {firewall: [{action: "block", delay: 0, logLevel: "none"}]}}],
    routing: {rules: [{domain: ["domain:sub.dotdash.internal"], user: ["regexp:^relay-"], outboundTag: "sub"},
      {domain: ["domain:sub.dotdash.internal"], outboundTag: "block"}]}}' >/rig/relay/server/config.json
 chmod -R a+rX /rig/relay/server /rig/relay/web

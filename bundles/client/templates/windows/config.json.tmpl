@@ -182,7 +182,7 @@ names. Every link is still probed, so `morzer logs` names them all. */}}
   link. While the subscription has given no links yet, block takes it: so
   nothing leaves around dotdash. */}}
   "outbounds": [
-    {"tag": "block", "protocol": "blackhole"},
+    {"tag": "block", "protocol": "freedom", "settings": {"firewall": [{"action": "block", "delay": 0, "logLevel": "none"}]}},
     {"tag": "direct", "protocol": "freedom"{{ if $tun }}, "streamSettings": {"sockopt": {"domainStrategy": "UseIPv4"}}{{ end }}}
     {{- if $tun }},
     {"tag": "dns", "protocol": "dns"}

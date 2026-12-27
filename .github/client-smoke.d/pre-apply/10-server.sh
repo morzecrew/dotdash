@@ -15,7 +15,7 @@
 . /rig/smoke-lib.sh
 set -euo pipefail
 
-xray=ghcr.io/morzecrew/xray:26.12.22@sha256:3c49b7a69ff44fc5a612637bf2468cc847d9059aacbca4b61f9c318939c17b45
+xray=ghcr.io/morzecrew/xray:26.12.22@sha256:61c15a9bd5c635fe99c0f4f885223b151f355bed1277da7765a307a2577ff393
 caddy=ghcr.io/morzecrew/caddy-acmedns:2.11.9@sha256:7301bf1d9a57402697bfbc0e923e2a5e1776f2c0d5e89c0f9ab5adbfb81fe78c
 sudo docker pull -q "${xray}" >/dev/null || die "pulling ${xray} failed"
 sudo docker pull -q "${caddy}" >/dev/null || die "pulling ${caddy} failed"
@@ -41,7 +41,7 @@ jq -n --arg id "${id}" --arg key "${private}" --arg sid "${sid}" '
      settings: {clients: [{id: $id, flow: "xtls-rprx-vision"}], decryption: {"$vlessDecryption": "/run/secrets/vless_seed"}},
      streamSettings: {network: "raw", security: "reality", realitySettings:
        {target: "www.gstatic.com:443", serverNames: ["www.gstatic.com"], privateKey: $key, shortIds: [$sid]}}}],
-   outbounds: [{protocol: "freedom", settings: {finalRules: [{action: "allow", ip: ["172.16.0.0/12", "192.168.0.0/16"]}]}}]}' \
+   outbounds: [{protocol: "freedom", settings: {firewall: [{action: "allow", ip: ["172.16.0.0/12", "192.168.0.0/16"]}]}}]}' \
   >/rig/client/server/config.json
 # The link and outbounds are dotdash's own: server.txt is client-config's
 # output for a server on 9443 under www.gstatic.com, its values left out

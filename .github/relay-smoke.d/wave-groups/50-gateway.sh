@@ -83,9 +83,9 @@ for g in a b; do
        settings: {clients: [{id: $id, email: ("relay-" + $name), flow: "xtls-rprx-vision"}], decryption: "none"},
        streamSettings: {network: "raw", security: "reality", realitySettings:
          {target: "www.gstatic.com:443", serverNames: ["www.gstatic.com"], privateKey: $key, shortIds: ["0a1b"]}}}],
-     outbounds: [{protocol: "freedom", settings: {redirect: ("relay-rig-gw-exit-" + $g + ":80"), finalRules: [{action: "allow"}]}},
-       {tag: "sub", protocol: "freedom", settings: {redirect: ("relay-rig-gw-web-" + $g + ":8085"), finalRules: [{action: "allow"}]}},
-       {tag: "block", protocol: "blackhole"}],
+     outbounds: [{protocol: "freedom", settings: {redirect: ("relay-rig-gw-exit-" + $g + ":80"), firewall: [{action: "allow"}]}},
+       {tag: "sub", protocol: "freedom", settings: {redirect: ("relay-rig-gw-web-" + $g + ":8085"), firewall: [{action: "allow"}]}},
+       {tag: "block", protocol: "freedom", settings: {firewall: [{action: "block", delay: 0, logLevel: "none"}]}}],
      routing: {rules: [{domain: ["domain:sub.dotdash.internal"], user: ["regexp:^relay-"], outboundTag: "sub"},
        {domain: ["domain:sub.dotdash.internal"], outboundTag: "block"}]}}' >"${W}/${g}/server/config.json"
   lines+="server/1 ${g} www.gstatic.com ${port} ${pbk[${g}]} 0a1b none ${rid[${g}]} address=${host}"$'\n'
