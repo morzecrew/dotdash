@@ -41,7 +41,7 @@ jq -n --arg id "${id}" --arg key "${private}" --arg sid "${sid}" '
      settings: {clients: [{id: $id, flow: "xtls-rprx-vision"}], decryption: {"$vlessDecryption": "/run/secrets/vless_seed"}},
      streamSettings: {network: "raw", security: "reality", realitySettings:
        {target: "www.gstatic.com:443", serverNames: ["www.gstatic.com"], privateKey: $key, shortIds: [$sid]}}}],
-   outbounds: [{protocol: "freedom", settings: {finalRules: [{action: "allow", ip: ["172.16.0.0/12", "192.168.0.0/16"]}]}}]}' \
+   outbounds: [{protocol: "freedom", settings: {firewall: [{action: "allow", ip: ["172.16.0.0/12", "192.168.0.0/16"]}]}}]}' \
   >/rig/client/server/config.json
 # The link and outbounds are dotdash's own: server.txt is client-config's
 # output for a server on 9443 under www.gstatic.com, its values left out

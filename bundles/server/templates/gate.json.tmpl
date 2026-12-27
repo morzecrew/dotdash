@@ -127,7 +127,7 @@ MTU; anything else picks networks-mtu.yaml, so it has to be one. */ -}}
     to Caddy, so the cover site sees whom it answers (xray.json.tmpl,
     caddy/Caddyfile). UDP goes by inside-udp: a header there would be a
     datagram of its own. */}}
-    {"tag": "inside", "protocol": "freedom", "settings": {"proxyProtocol": 1}},
+    {"tag": "inside", "protocol": "freedom", "streamSettings": {"finalmask": {"tcp": [{"type": "proxy-protocol", "settings": {"version": 1}}]}}},
     {"tag": "inside-udp", "protocol": "freedom"}
 {{- if eq $mode "failover" }},
     {"tag": "to-backups", "protocol": "socks", "settings": {"address": "127.0.0.1", "port": 1090}}

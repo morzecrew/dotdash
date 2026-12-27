@@ -62,7 +62,7 @@ dir=/rig/client/tun
 sudo mkdir -p "${dir}/server" "${dir}/www" "${dir}/caddy"
 sudo ip addr add "${server}/32" dev lo
 jq --arg target "${target}" --arg sink "${sink}" --arg server "${server}" --arg sink6 "${sink6}" --arg server6 "${server6}" '
-  def out($tag; $from): {tag: $tag, protocol: "freedom", sendThrough: $from, settings: {finalRules: [{action: "allow"}]},
+  def out($tag; $from): {tag: $tag, protocol: "freedom", sendThrough: $from, settings: {firewall: [{action: "allow"}]},
     streamSettings: {sockopt: {interface: "eth0", mark: 11821}}};
   .inbounds[0].port = 9444
   | .dns = {hosts: {"tun-target.test": $target}}

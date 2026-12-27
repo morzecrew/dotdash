@@ -475,10 +475,10 @@ early; no field holds one. */ -}}
 {{- if $v6 }}
     {"tag": "upstream6", "protocol": "socks", "settings": {"address": "gate", "port": 1081}{{ if $gateway }}, "targetStrategy": "ForceIPv6"{{ end }}},
 {{- end }}
-    {{- /* finalRules: freedom refuses a private address to what came in on
+    {{- /* firewall: freedom refuses a private address to what came in on
     VLESS, Caddy's among them, unless a rule lets it; redirect makes Caddy's
     8085 the one place this outbound goes. */}}
-    {"tag": "sub", "protocol": "freedom", "settings": {"redirect": "caddy:8085", "finalRules": [{"action": "allow", "network": "tcp", "port": "8085"}]}}
+    {"tag": "sub", "protocol": "freedom", "settings": {"redirect": "caddy:8085", "firewall": [{"action": "allow", "network": "tcp", "port": "8085"}]}}
   ],
   "routing": {
     "domainStrategy": "{{ if $gateway }}IPOnDemand{{ else }}AsIs{{ end }}",

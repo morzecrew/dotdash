@@ -6,7 +6,7 @@
 # of its own, not the id, as a dotdash server's), with keys made here,
 # borrowing www.gstatic.com's handshake, and lets the probe straight out, to
 # its own loopback too, where lib/sites.sh's stand-in sites listen, which
-# Xray's freedom refuses unless a final rule allows it; the canary reaches the
+# Xray's freedom refuses unless a firewall rule allows it; the canary reaches the
 # server on the rig's docker0 address, a private one, where Xray takes VLESS
 # over mKCP without VLESS Encryption. The canary checks it as two targets,
 # kept in /rig/targets for the later hooks: rig@s1 on REALITY, mKCP and
@@ -61,7 +61,7 @@ jq -n --arg id "${id}" --arg key "${private}" --arg sid "${sid}" --arg path "/${
          tlsSettings: {alpn: ["h3"], certificates: [{certificateFile: "/tls/hy2.crt", keyFile: "/tls/hy2.key"}]},
          hysteriaSettings: {version: 2}}}],
     outbounds: [{protocol: "freedom",
-      settings: {finalRules: [{action: "allow", ip: ["127.0.0.0/8"]}]}}]}' \
+      settings: {firewall: [{action: "allow", ip: ["127.0.0.0/8"]}]}}]}' \
   >/rig/server/config.json
 chmod -R a+rX /rig/server /rig/server-tls
 sudo docker run -d --name canary-rig-server -p 443:443 -p 8443:8443 -p 8447:8447/udp -p 443:8448/udp --sysctl net.ipv4.ip_unprivileged_port_start=0 \

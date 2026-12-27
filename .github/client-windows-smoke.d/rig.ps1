@@ -55,7 +55,7 @@ function Start-Rig {
         settings = @{ clients = @(@{ id = $id }); decryption = 'none' } })
     outbounds = @(
       @{ tag = 'out'; protocol = 'freedom'; streamSettings = @{ sockopt = @{ interface = $uplink; domainStrategy = 'ForceIPv4' } } }
-      @{ tag = 'local'; protocol = 'freedom'; settings = @{ finalRules = @(@{ action = 'allow'; ip = @('127.0.0.0/8') }) } }
+      @{ tag = 'local'; protocol = 'freedom'; settings = @{ firewall = @(@{ action = 'allow'; ip = @('127.0.0.0/8') }) } }
       @{ tag = 'sink'; protocol = 'freedom'; settings = @{ firewall = @(@{ action = 'block'; delay = 0; logLevel = 'none' }) } })
     routing = @{ rules = @(@{ ip = @('127.0.0.0/8'); outboundTag = 'local' }, @{ ip = @($sink); outboundTag = 'sink' }) }
   } | ConvertTo-Json -Depth 9 | Set-Content "$work\server.json"

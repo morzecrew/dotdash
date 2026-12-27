@@ -82,8 +82,8 @@ jq -n --arg id "${id}" --arg key "${private}" --arg sid "${sid}" --arg seed "${w
    outbounds: [
      {tag: "out", protocol: "freedom", settings: {domainStrategy: "UseIPv4"},
       streamSettings: {sockopt: {interface: $iface}}},
-     {tag: "local", protocol: "freedom", settings: {finalRules: [{action: "allow", ip: ["127.0.0.0/8"]}]}},
-     {tag: "sink", protocol: "freedom", sendThrough: "198.51.100.20", settings: {finalRules: [{action: "allow"}]},
+     {tag: "local", protocol: "freedom", settings: {firewall: [{action: "allow", ip: ["127.0.0.0/8"]}]}},
+     {tag: "sink", protocol: "freedom", sendThrough: "198.51.100.20", settings: {firewall: [{action: "allow"}]},
       streamSettings: {sockopt: {interface: $iface}}}],
    routing: {rules: [{ip: ["127.0.0.0/8"], outboundTag: "local"}, {ip: ["198.51.100.10"], outboundTag: "sink"}]}}' >"${work}/server/config.json"
 

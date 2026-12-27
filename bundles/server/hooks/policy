@@ -93,7 +93,7 @@ violations=$(jq '
       "the upstream outbound is not a SOCKS hop to the gate without credentials"),
     check(.outbounds[1] == {tag: "block", protocol: "freedom", settings: {firewall: [{action: "block", delay: 0, logLevel: "none"}]}};
       "the block outbound does not block everything"),
-    check([.. | objects | select(.protocol? == "freedom" and .tag != "block")] | all(.tag == "sub" and .settings == {redirect: "caddy:8085", finalRules: [{action: "allow", network: "tcp", port: "8085"}]});
+    check([.. | objects | select(.protocol? == "freedom" and .tag != "block")] | all(.tag == "sub" and .settings == {redirect: "caddy:8085", firewall: [{action: "allow", network: "tcp", port: "8085"}]});
       "a freedom outbound sends traffic out directly"),
     check([.routing.rules[] | select(.outboundTag == "sub")]
       | . == [{domain: ["domain:sub.dotdash.internal"], user: ["regexp:^relay-"], outboundTag: "sub"}];
