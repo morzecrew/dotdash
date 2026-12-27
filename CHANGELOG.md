@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Server and client:** blocked traffic is dropped by Xray's `freedom` outbound with a blocking `firewall` rule, in place of the deprecated `blackhole`. What is blocked stays the same, and Xray no longer warns about `blackhole` at start.
+
 ## [0.43.1] - 2026-12-26
 
 ### Fixed

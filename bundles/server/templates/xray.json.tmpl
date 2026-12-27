@@ -51,8 +51,8 @@ derived from hysteria2_seed ({"$selfSigned": ...}), which devices' links pin
 it, as the site's would under acme-dns, the parent's wildcard.
 
 There is no direct outbound: if the upstream proxy is down, traffic
-stops rather than leaving from this server's own IP. The one freedom outbound,
-sub, goes to Caddy's internal listener and nowhere else (redirect), for the
+stops rather than leaving from this server's own IP. The one freedom outbound
+that sends anything, sub, goes to Caddy's internal listener and nowhere else (redirect), for the
 relays alone: a relay's Xray user (relay-<name>) asking for a name under
 sub.dotdash.internal is handed to Caddy on 8085, which serves the relay its
 device list and a device its subscription by the token's prefix
@@ -471,7 +471,7 @@ early; no field holds one. */ -}}
   ],
   "outbounds": [
     {"tag": "upstream", "protocol": "socks", "settings": {"address": "gate", "port": 1080}{{ if $gateway }}, "targetStrategy": "{{ if or $v6 $block6 }}ForceIPv4{{ else }}ForceIPv4v6{{ end }}"{{ end }}},
-    {"tag": "block", "protocol": "blackhole"},
+    {"tag": "block", "protocol": "freedom", "settings": {"firewall": [{"action": "block", "delay": 0, "logLevel": "none"}]}},
 {{- if $v6 }}
     {"tag": "upstream6", "protocol": "socks", "settings": {"address": "gate", "port": 1081}{{ if $gateway }}, "targetStrategy": "ForceIPv6"{{ end }}},
 {{- end }}

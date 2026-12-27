@@ -48,7 +48,7 @@ verdict can be wrong, a 1.5 s timeout fails a slow line that still carries, and
 a line that is really down fails the connection itself. Nothing here leaves
 directly.
 
-Nothing else is routed: the freedom outbounds carry only the public inbounds,
+Nothing else is routed: the inside outbounds carry only the public inbounds,
 whose destination is fixed to Xray, and everything else is blocked.
 */ -}}
 {{- $withXdns := has "xdns" .Profiles -}}
@@ -121,7 +121,7 @@ MTU; anything else picks networks-mtu.yaml, so it has to be one. */ -}}
 {{- end }}
   ],
   "outbounds": [
-    {"tag": "block", "protocol": "blackhole"},
+    {"tag": "block", "protocol": "freedom", "settings": {"firewall": [{"action": "block", "delay": 0, "logLevel": "none"}]}},
     {{- /* The public TCP ports to Xray's REALITY inbounds, each connection
     opening with a PROXY header that names the visitor, which Xray hands on
     to Caddy, so the cover site sees whom it answers (xray.json.tmpl,

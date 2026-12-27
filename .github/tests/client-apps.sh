@@ -31,7 +31,7 @@ web=$!
 cat >"${W}/etc/config.json" <<'EOF'
 {"log": {"loglevel": "info"},
  "inbounds": [{"tag": "proxy", "listen": "127.0.0.1", "port": 18090, "protocol": "http"}],
- "outbounds": [{"tag": "direct", "protocol": "freedom"}, {"tag": "block", "protocol": "blackhole"}],
+ "outbounds": [{"tag": "direct", "protocol": "freedom"}, {"tag": "block", "protocol": "freedom", "settings": {"firewall": [{"action": "block", "delay": 0, "logLevel": "none"}]}}],
  "routing": {"rules": [{"type": "field", "ruleTag": "app", "process": ["curl"], "outboundTag": "block"}]}}
 EOF
 chmod -R a+rX "${W}"

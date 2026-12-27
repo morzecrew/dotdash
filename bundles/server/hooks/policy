@@ -6,8 +6,9 @@
 #     hop to the gate, with no credentials) and block, with ipv6=separate
 #     upstream6, the same hop to the gate's IPv6 egress, and sub, a freedom
 #     that goes to Caddy's internal listener alone, which only relays' users
-#     reach and only for sub.dotdash.internal; no other freedom, and the
-#     upstream the explicit last rule;
+#     reach and only for sub.dotdash.internal; no other freedom
+#     but block, whose firewall drops everything, and the upstream the
+#     explicit last rule;
 #   - names are resolved either by the upstream (no DNS in Xray, names passed
 #     on, and no direct line, which would resolve them on this machine), or
 #     here over DoH routed through the upstream, with the upstream handed
@@ -90,8 +91,9 @@ violations=$(jq '
         "the upstream6 outbound is not a SOCKS hop to the gate'"'"'s IPv6 egress without credentials")),
     check(.outbounds[0] | .protocol == "socks" and .settings.address == "gate" and .settings.user == null;
       "the upstream outbound is not a SOCKS hop to the gate without credentials"),
-    check(.outbounds[1].protocol == "blackhole"; "the block outbound is not a blackhole"),
-    check([.. | objects | select(.protocol? == "freedom")] | all(.tag == "sub" and .settings == {redirect: "caddy:8085", finalRules: [{action: "allow", network: "tcp", port: "8085"}]});
+    check(.outbounds[1] == {tag: "block", protocol: "freedom", settings: {firewall: [{action: "block", delay: 0, logLevel: "none"}]}};
+      "the block outbound does not block everything"),
+    check([.. | objects | select(.protocol? == "freedom" and .tag != "block")] | all(.tag == "sub" and .settings == {redirect: "caddy:8085", finalRules: [{action: "allow", network: "tcp", port: "8085"}]});
       "a freedom outbound sends traffic out directly"),
     check([.routing.rules[] | select(.outboundTag == "sub")]
       | . == [{domain: ["domain:sub.dotdash.internal"], user: ["regexp:^relay-"], outboundTag: "sub"}];
@@ -154,7 +156,8 @@ violations+=$'\n'$(jq '
     # into socks, http and wireguard outbounds only (noKernelTun always).
     check([.outbounds[]?.tag] | .[0:3] == ["block", "inside", "inside-udp"] and IN(.[3:]; [], ["to-backups"], ["to-backups", "to-backups6"]);
       "the gate'"'"'s outbounds are \([.outbounds[]?.tag])"),
-    check(.outbounds[0].protocol == "blackhole"; "the gate'"'"'s block outbound is not a blackhole"),
+    check(.outbounds[0] == {tag: "block", protocol: "freedom", settings: {firewall: [{action: "block", delay: 0, logLevel: "none"}]}};
+      "the gate'"'"'s block outbound does not block everything"),
     (.outbounds[]? | select(.tag | IN("to-backups", "to-backups6")) |
       check(.protocol == "socks" and .settings.address == "127.0.0.1" and .settings.user == null and
             .settings.port == (if .tag == "to-backups" then 1090 else 1091 end);
