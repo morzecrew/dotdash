@@ -19,7 +19,7 @@ RUN npm ci --no-audit --no-fund
 COPY web/ ./
 RUN npm run build
 
-FROM docker.io/library/python:3.15-slim@sha256:614f36057c9e5cc2d5e0f537d9e6986170e27bc010d05aefe969ab3e11da9f5f AS app
+FROM docker.io/library/python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a AS app
 COPY --from=ghcr.io/astral-sh/uv:0.14.0@sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f /uv /usr/local/bin/uv
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never UV_PROJECT_ENVIRONMENT=/app/venv
 WORKDIR /src
@@ -29,7 +29,7 @@ COPY src/ src/
 RUN uv sync --locked --no-dev --no-editable
 
 # morzer by its release's minisign signature, as bundle-ci's tools.sh fetches it.
-FROM docker.io/library/python:3.15-slim@sha256:614f36057c9e5cc2d5e0f537d9e6986170e27bc010d05aefe969ab3e11da9f5f AS morzer
+FROM docker.io/library/python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a AS morzer
 ARG MORZER_VERSION TARGETARCH
 # `morzer.pub` at the root of morzecrew/morzer, as its install.sh carries it.
 ARG MORZER_PUBKEY=RWRS3ZHbN8tEYuF9Se2e+JzQMiUCoLbABbJtzSxBThI/U4Bhw+AR+IbQ
@@ -45,7 +45,7 @@ RUN set -eu; base=https://github.com/morzecrew/morzer/releases/download/v${MORZE
 
 # age and age-keygen from age's release, by the sha256 GitHub lists for each
 # archive (bump the two with AGE_VERSION). Debian's 1.2 has no hybrid keys.
-FROM docker.io/library/python:3.15-slim@sha256:614f36057c9e5cc2d5e0f537d9e6986170e27bc010d05aefe969ab3e11da9f5f AS age
+FROM docker.io/library/python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a AS age
 ARG AGE_VERSION TARGETARCH
 ARG AGE_SHA256_AMD64=63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd
 ARG AGE_SHA256_ARM64=2d6f8a8c3eb30f365103993601a71fce71e57eeccf6a4c43c42192f899eab436
@@ -58,7 +58,7 @@ RUN set -eu; arch=${TARGETARCH:-amd64}; \
     echo "${sum}  age.tar.gz" | sha256sum -c -; \
     tar -xzf age.tar.gz --strip-components=1 age/age age/age-keygen; ./age --version
 
-FROM docker.io/library/python:3.15-slim@sha256:614f36057c9e5cc2d5e0f537d9e6986170e27bc010d05aefe969ab3e11da9f5f
+FROM docker.io/library/python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a
 # The dotdash release it is built for, which the service says it runs.
 ARG VERSION=0.0.0
 LABEL org.opencontainers.image.title=dotdash-manager \
