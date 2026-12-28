@@ -1826,10 +1826,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#roll-back-to-028" class="md-nav__link">
+  <a href="#the-own-site-profile" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Roll back to 0.28
+        The <code>own-site</code> profile
       </span>
     </span>
   </a>
@@ -2448,10 +2448,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#roll-back-to-028" class="md-nav__link">
+  <a href="#the-own-site-profile" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Roll back to 0.28
+        The <code>own-site</code> profile
       </span>
     </span>
   </a>
@@ -2842,7 +2842,7 @@ flags a device at three or more, or on two relays at once: a leaked link.</p>
 <p>A relay of 0.28 that borrows a site (<code>site</code>) refuses to update to 0.29 without a
 domain. Point a domain at it, open port 80, and give it the domain:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span>installation.domains<span class="o">=</span>relay.example.net
-sudo<span class="w"> </span>morzer<span class="w"> </span>update<span class="w"> </span>--stage<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>sudo<span class="w"> </span>morzer<span class="w"> </span>update<span class="w"> </span>--to<span class="w"> </span>&lt;version&gt;
+sudo<span class="w"> </span>morzer<span class="w"> </span>update<span class="w"> </span>--stage<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>sudo<span class="w"> </span>morzer<span class="w"> </span>update<span class="w"> </span>--to<span class="w"> </span><span class="m">0</span>.43.1
 sudo<span class="w"> </span>morzer<span class="w"> </span>task<span class="w"> </span>run<span class="w"> </span>relay-entry<span class="w"> </span>--output
 </code></pre></div>
 <p>Replace the relay's line in every server's <code>relays</code>. The
@@ -2852,12 +2852,17 @@ links, with the subscription URL through the relay.</p>
 <p class="admonition-title">Warning</p>
 <p>Until devices have the new links, their links through the relay fail.</p>
 </div>
-<h3 id="roll-back-to-028">Roll back to 0.28<a class="headerlink" href="#roll-back-to-028" title="Permanent link">&para;</a></h3>
-<p>0.28 needs <code>own-site</code> in <code>installation.profile</code>, or the rollback fails. Put
-it back first, beside the profiles the relay runs:</p>
-<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span>installation.profile<span class="o">=</span>own-site,mkcp<span class="w">   </span><span class="c1"># own-site and what it runs</span>
-sudo<span class="w"> </span>morzer<span class="w"> </span>rollback
+<h3 id="the-own-site-profile">The <code>own-site</code> profile<a class="headerlink" href="#the-own-site-profile" title="Permanent link">&para;</a></h3>
+<p>Releases after 0.43 have no <code>own-site</code> profile, and a relay whose profile still
+names it refuses to update. See what it runs, then set the same list without
+<code>own-site</code>:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span>get<span class="w"> </span>installation.profile
+sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">set</span><span class="w"> </span>installation.profile<span class="o">=</span>mkcp<span class="w">   </span><span class="c1"># what it runs, less own-site</span>
 </code></pre></div>
+<p>If <code>own-site</code> is all it names, unset the profile instead:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">unset</span><span class="w"> </span>installation.profile
+</code></pre></div>
+<p>A relay older than 0.29 goes to 0.43.1 first, which still takes the profile.</p>
 
 
 

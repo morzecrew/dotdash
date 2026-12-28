@@ -2321,8 +2321,10 @@ resend them or let subscriptions pick them up.</p>
 </tbody>
 </table>
 <h2 id="moving-relays-into-the-secret">Moving relays into the secret<a class="headerlink" href="#moving-relays-into-the-secret" title="Permanent link">&para;</a></h2>
-<p>While the deprecated <code>relays</code> parameter holds a line, the server reads it in
-place of the secret. Move it on every server:</p>
+<p>A server up to 0.43 could keep these lines in the <code>relays</code> parameter, which later
+releases don't read. If <code>sudo morzer config get relays</code> prints a line that starts
+with <code>relay/1</code>, move the lines <strong>before</strong> you update, or the server lets no relay
+in:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span>get<span class="w"> </span>relays<span class="w"> </span><span class="p">|</span><span class="w"> </span>sudo<span class="w"> </span>morzer<span class="w"> </span>secret<span class="w"> </span><span class="nb">set</span><span class="w"> </span>relays<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>sudo<span class="w"> </span>morzer<span class="w"> </span>config<span class="w"> </span><span class="nb">unset</span><span class="w"> </span>relays
 </code></pre></div>
 
