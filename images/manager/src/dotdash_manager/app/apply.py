@@ -65,8 +65,6 @@ def fingerprint(value: str) -> str:
 OWNED = {
     ("parameters", "servers"): "self, then the group's other servers, by the domains their facts give",
     ("parameters", "name"): "a server's group, or the name a relay's devices see, once Rename set it",
-    ("parameters", "relays"): "sent in the parameter as well as the secret to a server of 0.20, which reads the "
-                              "parameter alone, or one whose release isn't known yet",
     ("secrets", "relays"): "a line for each relay serving its group, from the relay's facts, in the draft's order: "
                            "a relay not taken over, or whose facts aren't in, has none",
     ("parameters", "relay_flags"): "each relay's standby, off= and split, as taken over or as its canaries find, "
@@ -178,12 +176,6 @@ def documents(c: Copy, facts: dict, o: Observed, ceiling: int = health.RUNNING,
                            health.failing(c.roster, o.health, o.rows, ceiling), hidden, takes_name(c.roster, o.rows),
                            takes_cdn_names(c.roster, o.rows), takes_relay_cdns(c.roster, o.rows),
                            takes_relay_fronts(c.roster, o.rows))
-    # The relays go in the parameter too only for a server that may read it
-    # alone (render): one whose fleet row says 0.21 or later reads the secret,
-    # so it gets the parameter unset, which it would read in the secret's place.
-    for s in c.roster.server:
-        if (d := docs.get(s.name)) and reads_relays_secret(o.rows.get(s.name)) and d["parameters"].pop("relays", None):
-            d.setdefault("unset", {}).setdefault("parameters", []).append("relays")
     # Each server's and relay's parent's acme-dns registration, once the
     # parent's CNAME was seen pointing at it (app.acme), where the manager
     # follows acme-dns: until then a machine keeps the acme_dns it has. A
@@ -283,12 +275,6 @@ def takes_release(row: dict | None) -> bool:
     """Whether a fleet row's morzer is 0.21 or later, which takes a document
     naming its release; False when there is no row or it doesn't say."""
     return at_least((row or {}).get("morzer"), (0, 21))
-
-
-def reads_relays_secret(row: dict | None) -> bool:
-    """Whether a fleet row's release (version) is 0.21 or later, which reads
-    the relays secret; False when there is no row or no version to tell."""
-    return at_least((row or {}).get("version"), (0, 21))
 
 
 def takes_name(roster: Network, rows: dict) -> set[str]:

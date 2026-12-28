@@ -14,7 +14,7 @@
 . /rig/smoke-lib.sh
 set -euo pipefail
 
-# No profile: 05-own-site.sh dropped the one the rig installed with.
+# No profile: the rig installs the relay with none.
 base=
 on=${base:+${base},}shaper
 release=/opt/${SMOKE_PROJECT}/current

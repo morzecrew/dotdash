@@ -206,7 +206,7 @@ def stand_in(tmp_path, params: dict) -> dict:
 
 def test_a_server_taken_over_by_its_ticket_publishes_a_document_changing_nothing(tmp_path):
     params = {"name": "g", "subscription": "false", "servers": "self", "cdn_hosts": "none", "direct": "true",
-              "cdn_extra": "none", "relays": "# One relay per line", "relay_flags": "# One relay per line",
+              "cdn_extra": "none", "relay_flags": "# One relay per line",
               "pools": "# One pool per line", "hello_split": "false", "reality_second_key": "false"}
     machine = stand_in(tmp_path, params)
     with started(tmp_path / "data") as c:

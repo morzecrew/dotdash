@@ -28,7 +28,6 @@ R1 = {**RELAY, "entry_host": "203.0.113.1", "name": "r1", "nonce": "0123456789ab
 R2 = {**RELAY, "entry_host": "203.0.113.2", "name": "r2", "nonce": "fedcba9876543210"}
 C1 = {"checked_at": NOW, "targets": {"r1@g": {"server": "www.example.net", "address": "203.0.113.1",
                                           "paths": {"reality": True}}}}
-DEFAULT = "# One relay per line, as its relay-entry task prints it: relay/1 <name> <nonce> ..."
 
 
 def b64(v: str) -> str:
@@ -49,7 +48,7 @@ def server_read(**params) -> dict:
     """a1 as it runs by hand: group g, two devices and a canary's line, two
     relays (r2 standby), the parameter holding the lines beside the secret."""
     p = {"name": "g", "subscription": "true", "direct": "false", "cdn_hosts": "cdn.example.net", "cdn_extra": "none",
-         "servers": "self", "relays": f"{DEFAULT}\n{relays_text()}\n", "relay_flags": "# One relay per line\nr2 standby",
+         "servers": "self", "relay_flags": "# One relay per line\nr2 standby",
          "pools": "# One pool per line: <pool> <device name, relay host or CDN host>...", "hello_split": "false",
          "reality_second_key": "false", **params}
     s = {**KEYS, "vless_clients": f"# devices\n{PHONE} phone\n{LAPTOP}  laptop desktop\n{CANARY} canary-c1\n",
@@ -141,7 +140,7 @@ def test_read_refuses_what_no_script_printed():
 def test_reported_writes_values_as_render_does():
     got = {"parameters": {"cdn_hosts": "a.example, b.example", "cdn_extra": '# x\ne.example {\n "a": [1,\n 2]\n}',
                           "relay_flags": "# hand\nr1 split off=mkcp\nr1 off=cdn:c.example standby\nr2 via=r1,r3 via=r2",
-                          "pools": "# One pool per line", "relays": DEFAULT, "subscription": "true\n"},
+                          "pools": "# One pool per line", "subscription": "true\n"},
            "secrets": {"vless_clients": f"# c\n\n{PHONE}   phone\n", "reality_key": "K\n"}}
     assert takeover.reported("server", got) == {
         "parameters": {"cdn_hosts": "a.example,b.example", "cdn_extra": 'e.example {"a": [1, 2]}',
@@ -170,24 +169,16 @@ def test_a_fleet_taken_over_shows_an_empty_diff():
 
 def test_what_a_takeover_cant_keep_shows_with_its_reason():
     net = fleet()
-    # A server of 0.21, its relays in the secret alone, listing a server not
-    # taken over; a relay's ipv6 set by hand after.
+    # A server listing a server not taken over; a relay's ipv6 set by hand after.
     net.observed.reported["a1"] = Reported(id="inst_A1", at=NOW, document=takeover.reported(
-        "server", server_read(relays=DEFAULT, servers="self,a2.example.net")))
+        "server", server_read(servers="self,a2.example.net")))
     net.observed.reported["r2"].document["parameters"]["ipv6"] = "block"
     changes = {m.name: [(c.name, c.item, c.kind, c.reason) for c in m.changes] for m in apply.preview(net)[0].machines}
-    assert changes["a1"] == [
-        ("relays", "r1", "added", apply.OWNED[("parameters", "relays")]),
-        ("relays", "r2", "added", apply.OWNED[("parameters", "relays")]),
-        ("servers", None, "changed", apply.OWNED[("parameters", "servers")])]
+    assert changes["a1"] == [("servers", None, "changed", apply.OWNED[("parameters", "servers")])]
     assert changes["r2"] == [("ipv6", None, "changed", "a name its document manages")]
-    # Its fleet row says 0.21: it reads the secret, so the parameter isn't sent, and 0.20's still is.
-    net.observed.rows["a1"] = {"version": "0.21.0"}
-    changes = {m.name: [(c.name, c.item) for c in m.changes] for m in apply.preview(net)[0].machines}
-    assert changes["a1"] == [("servers", None)]
-    assert apply.documents(net.draft, apply.facts(net), net.observed)[0]["a1"]["unset"]["parameters"][-1] == "relays"
-    net.observed.rows["a1"] = {"version": "0.20.3"}
-    assert apply.documents(net.draft, apply.facts(net), net.observed)[0]["a1"]["parameters"]["relays"]
+    # The relays go in the secret alone: a server without the parameter refuses a document that so much as unsets it.
+    doc = apply.documents(net.draft, apply.facts(net), net.observed)[0]["a1"]
+    assert "relays" in doc["secrets"] and "relays" not in {*doc["parameters"], *doc.get("unset", {}).get("parameters", [])}
     # Without the canary taken over, its line on the server goes, and the diff says why.
     net = fleet()
     draft.remove_machine(net, "c1")
@@ -203,7 +194,7 @@ def test_publish_waits_while_a_machine_taken_over_waits_for_facts():
         "r2 was taken over and waits for its facts: the documents rendered without them would leave it out"]
     # a1's document, rendered without r2's line, would drop it: shown, and blocked.
     assert [(c.name, c.item, c.kind) for m in p.machines for c in m.changes if m.name == "a1"] == [
-        ("relay_flags", None, "removed"), ("relays", "r2", "removed"), ("relays", "r2", "removed")]
+        ("relay_flags", None, "removed"), ("relays", "r2", "removed")]
 
 
 def test_a_server_pins_its_relays_flags_and_order():

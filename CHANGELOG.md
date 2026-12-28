@@ -11,6 +11,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **All but the manager:** the configs no longer use Xray's deprecated `blackhole`, `finalRules` and `proxyProtocol`, so Xray stops warning about them at start. What is blocked and where traffic goes stay the same.
 
+### Removed
+
+- **Server:** **breaking:** the `relays` parameter, deprecated since 0.21. If `sudo morzer config get relays` prints a `relay/1` line, run `sudo morzer config get relays | sudo morzer secret set relays && sudo morzer config unset relays` before updating, or the server lets no relay in.
+
+- **Manager:** **breaking:** it no longer sends servers the `relays` parameter. Update the manager before the servers: an updated server refuses every change an older manager sends.
+
+- **Relay:** **breaking:** the `own-site` profile, which did nothing since 0.29. A relay whose `installation.profile` names it refuses to update until you drop it, and a relay older than 0.29 goes to 0.43.1 first.
+
+- **Server:** `client-config --check` no longer warns when `relay_flags` holds no `via=`.
+
 ## [0.43.1] - 2026-12-26
 
 ### Fixed

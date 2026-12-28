@@ -12,11 +12,15 @@
 . /rig/smoke-lib.sh
 set -euo pipefail
 
+# The relays secret by a document, as a manager's comes: applied, checked for
+# health and rolled back as one operation, where secret set only restarts.
+set_relays() { jq -Rs '{secrets: {relays: .}}' | sudo morzer config apply; }
+
 secrets=/run/dotdash/secrets
 before=$(sudo cat "${secrets}/vless_clients")
 restore() {
   sudo morzer config unset pools >/dev/null 2>&1 || true
-  sudo morzer config unset relays >/dev/null 2>&1 || true
+  set_relays <<<"# none" >/dev/null 2>&1 || true
   sudo morzer config set cdn_hosts=none >/dev/null 2>&1 || true
   printf '%s\n' "${before}" | sudo morzer secret set vless_clients >/dev/null 2>&1 || true
 }
@@ -39,7 +43,7 @@ printf '%s\n' \
   "relay/1 a 0123456789abcdef relay-a.test site-a.test pbkA000000000000000000000000000000000000000 0011223344556677 mlkem768x25519plus.native.0rtt.a" \
   "relay/1 b fedcba9876543210 relay-b.test site-b.test pbkB000000000000000000000000000000000000000 8899aabbccddeeff mlkem768x25519plus.native.0rtt.b" \
   "relay/1 s 00112233445566ff relay-s.test site-s.test pbkS000000000000000000000000000000000000000 0123456789abcdef mlkem768x25519plus.native.0rtt.s" |
-  sudo morzer config set --set-file relays=- >/dev/null || die "could not set relays"
+  set_relays >/dev/null || die "could not set relays"
 sudo morzer config set cdn_hosts=cdn-a.test,cdn-b.test,cdn-s.test >/dev/null || die "could not set cdn_hosts"
 printf '%s\n' "a pooled relay-a.test cdn-a.test" "b relay-b.test cdn-b.test" |
   sudo morzer config set --set-file pools=- >/dev/null || die "could not set pools"
@@ -66,7 +70,7 @@ echo "${0##*/}: with pools unset, every device gets everything"
 # no pool, pool a holding one of its CDNs and pool b another, pooled gets pool
 # a's and the one in no pool, unpooled all three, and neither is reported.
 printf '%s\n' "relay/1 c 0123456789abcdef relay-c.test site-c.test pbkC000000000000000000000000000000000000000 0123456789abcdef mlkem768x25519plus.native.0rtt.c xhttp=00112233445566778899aabbccddeeff cdn=cdn-r1.test,cdn-r2.test,cdn-r3.test" |
-  sudo morzer config set --set-file relays=- >/dev/null || die "could not set relays"
+  set_relays >/dev/null || die "could not set relays"
 printf '%s\n' "a pooled cdn-r1.test" "b cdn-r2.test" |
   sudo morzer config set --set-file pools=- >/dev/null || die "could not set pools"
 rcdns() { sed -nE 's/^vless:\/\/[^@]+@([^:]+):.*#c%20%C2%B7%20cdn%20[0-9]+$/\1/p' <<<"$1" | sort -u | tr '\n' ' '; }

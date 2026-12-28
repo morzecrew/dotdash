@@ -10,9 +10,8 @@
 # Driven by its API with curl, as the UI drives it: set up, a recovery kit,
 # the bucket and the authority; then the relay and the server taken over by
 # their tickets, whose one-liners pipe the script to `sudo sh` where an
-# operator pipes it to ssh. Apply shows the relay's first document changing
-# nothing, and the server's only the relays parameter, which a server of 0.20
-# reads, with its reason. Publish sends them, both apply them, the server's
+# operator pipes it to ssh. Apply shows both first documents changing
+# nothing. Publish sends them, both apply them, the server's
 # links and the relay's servers stay as they were, the service's link for the
 # device is the server's own, and the next preview is empty. Then a device
 # added through the API reaches the server.
@@ -146,11 +145,9 @@ preview=$(call GET /api/apply)
 jq -e '.waiting == []' <<<"${preview}" >/dev/null ||
 	die "the service has not read every machine's facts: ${preview}; $(call GET /api/machines | jq -c 'map({name, problems, health})')"
 jq -e '.blocked == [] and ([.machines[] | [.name, .state, .against]] == [["a", "first", "reported"], ["r1", "first", "reported"]])
-	and (.machines[1].changes == [])
-	and (.machines[0].changes | map([.section, .name, .item, .kind]) == [["parameters", "relays", "r1", "added"]])
-	and (.machines[0].changes[0].reason | test("0.20"))' <<<"${preview}" >/dev/null ||
+	and ([.machines[].changes] == [[], []])' <<<"${preview}" >/dev/null ||
 	die "the takeover's diff is not the one expected: ${preview}"
-echo "e2e: Apply shows the relay's first document changing nothing, the server's only the relays parameter, with its reason"
+echo "e2e: Apply shows both first documents changing nothing"
 
 publish
 call GET /api/backups | jq -e '.last_bucket.ok and .last_mirror.ok' >/dev/null ||

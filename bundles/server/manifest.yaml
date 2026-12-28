@@ -244,13 +244,6 @@ parameters:
     default: none
     description: "This server group's name, 1 to 16 lowercase letters and digits starting with a letter, the same on every server in servers: the name relays know these servers by, in the server/1 line relay-config prints them, and the one devices' links to these servers are named by in place of \"server\". Apps show it, so pick an opaque one. none for none, which relay-config refuses"
     services: [subscription]
-  relays:
-    type: text
-    # morzer wants a default for every parameter it doesn't ask for at init,
-    # so a comment, which client-config skips, that shows the line's form.
-    default: "# One relay per line, as its relay-entry task prints it: relay/1 <name> <nonce> <host> <site> <public key> <short id> <encryption> ..."
-    description: "Deprecated: the relays secret takes these lines now. This release reads this parameter in its place only while it holds a line, one neither blank nor a # comment, and warns of it in client-config; the next release ignores it. Move the lines with sudo morzer config get relays | sudo morzer secret set relays && sudo morzer config unset relays. The dotdash-relay machines devices also reach this server through, one line per relay, as a relay's relay-entry task prints it: \"relay/1 <name> <nonce> <host> <site> <public key> <short id> <encryption>\", then xhttp=<path> where the relay has a site of its own, kcp=<port>,<header>,<seed>[,quic], hy2=<port>, cdn=<host>[,<host>], cdnpath=<path>, origin=<host>[/<path>][,...] and cdn-only where it serves them. Each such relay is let in by an id these servers derive from relay_seed and its name and nonce, which relay-config prints it in a server/1 line, so it has no line in vless_clients; deleting its line here revokes it. A line of 0.18 is refused. client-config and the subscriptions add a link through each, and client-config the subscription URL through each relay with a site of its own"
-    services: [xray, subscription]
   relay_flags:
     type: text
     default: "# One relay per line: <name> [standby] [off=<path>[,<path>]] [split] [via=<relay>[,<relay>]]"
@@ -445,7 +438,7 @@ operations:
 # else this machine alone knows. None of these reaches a command line or a
 # hook.
 managed:
-  parameters: [servers, name, relays, relay_flags, cdn_hosts, cdn_extra, cdn_names, pools, subscription, subscription_refresh, direct, reality_second_key, hello_split, subscription_issued]
+  parameters: [servers, name, relay_flags, cdn_hosts, cdn_extra, cdn_names, pools, subscription, subscription_refresh, direct, reality_second_key, hello_split, subscription_issued]
   secrets: [vless_clients, reality_key, vless_seed, reality_short_id, xhttp_path, kcp_seed, subscription_key, relay_seed, relays, reality_key_second, reality_short_id_second, hysteria2_key, hysteria2_seed, acme_dns, subscription_signing_key]
 
 # What this machine tells the authority it follows, after every change, when

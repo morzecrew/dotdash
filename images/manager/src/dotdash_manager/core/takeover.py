@@ -45,7 +45,7 @@ from .roster import CDN_HOST, COVER_APPS, PRODUCTS, check_edge, device
 BEGIN, END = "dotdash-read", "dotdash-read-end"
 # Each bundle's managed lists (manifest.yaml), the names a takeover reads.
 MANAGED = {
-    "server": (("servers", "name", "relays", "relay_flags", "cdn_hosts", "cdn_extra", "cdn_names",
+    "server": (("servers", "name", "relay_flags", "cdn_hosts", "cdn_extra", "cdn_names",
                 "pools", "subscription", "subscription_refresh", "direct", "reality_second_key", "hello_split",
                 "subscription_issued"),
                ("vless_clients", "reality_key", "vless_seed", "reality_short_id", "xhttp_path", "kcp_seed",
@@ -307,7 +307,7 @@ def server(r: dict, keys: dict, ids: dict, name: str, got: dict, group: str | No
 
     # Each relay of its group: its pins from relay_flags, and the order it lists them in, which devices' links follow.
     flags = flag_words(p.get("relay_flags", ""))
-    order = [w[1] for w in _words(s.get("relays") or p.get("relays", "")) if w[0] == "relay/1" and len(w) > 1]
+    order = [w[1] for w in _words(s.get("relays", "")) if w[0] == "relay/1" and len(w) > 1]
     mine = {x["name"]: x for x in r["relay"]}
     for n in {*order, *flags} & set(mine):
         ws = flags.get(n, [])

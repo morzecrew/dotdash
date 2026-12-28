@@ -148,7 +148,7 @@ def test_each_groups_servers_get_its_keys_its_devices_and_every_relay_serving_it
     names = lambda doc: [line.split()[1] for line in doc["secrets"]["vless_clients"].splitlines()]
     # c1 watches r1, which serves both groups: a device of each, by an id of its own there.
     assert names(a1) == ["phone", "laptop", "canary-c1"] and names(b1) == ["tablet", "canary-c1", "canary-c2"]
-    assert a1["secrets"]["relays"] == a1["parameters"]["relays"] == relay_line(RELAY)
+    assert a1["secrets"]["relays"] == relay_line(RELAY) and "relays" not in a1["parameters"]
     assert b1["secrets"]["relays"] == f"{relay_line(RELAY)}\n{relay_line(R2)}"
     assert relay_line(RELAY) == ("relay/1 r1 0123456789abcdef 203.0.113.5 r1.example.net P S E xhttp=x kcp=8447,dtls,K,quic "
                                  "hy2=443 cdn=c.example.net")
@@ -328,7 +328,7 @@ def test_a_groups_servers_whose_ports_or_profiles_differ_are_said(net, st, facts
 
 def test_nothing_applied_yet(net, st):
     docs, waiting = render(net, st, {})
-    assert set(docs) == {"a1", "a2", "b1"} and docs["a1"]["unset"] == {"parameters": ["relays", "relay_flags"], "secrets": ["relays"]}
+    assert set(docs) == {"a1", "a2", "b1"} and docs["a1"]["unset"] == {"parameters": ["relay_flags"], "secrets": ["relays"]}
     assert docs["a1"]["parameters"]["servers"] == "self"
     assert "r1: no facts yet" in waiting and any(w.startswith("home: waits") for w in waiting)
 

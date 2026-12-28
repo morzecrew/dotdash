@@ -231,7 +231,6 @@ services:
       DIRECT: ${DOTDASH_PARAM_DIRECT:-true}
       HELLO_SPLIT: ${DOTDASH_PARAM_HELLO_SPLIT:-false}
       NAME: ${DOTDASH_PARAM_NAME:-none}
-      RELAYS: ${DOTDASH_PARAM_RELAYS:-}
       RELAY_FLAGS: ${DOTDASH_PARAM_RELAY_FLAGS:-}
       CDN_HOSTS: ${DOTDASH_PARAM_CDN_HOSTS:-none}
       CDN_EXTRA: ${DOTDASH_PARAM_CDN_EXTRA:-none}
@@ -382,7 +381,6 @@ services:
     environment:
       SUBSCRIPTION: ${DOTDASH_PARAM_SUBSCRIPTION:-false}
       CDN_HOSTS: ${DOTDASH_PARAM_CDN_HOSTS:-none}
-      RELAYS: ${DOTDASH_PARAM_RELAYS:-}
     volumes:
       - ${DOTDASH_RELEASE_DIR:?set by morzer}/tasks:/task:ro
       - type: image

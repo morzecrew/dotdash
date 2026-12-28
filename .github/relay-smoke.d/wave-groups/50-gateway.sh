@@ -5,8 +5,7 @@
 # and nonce) with an exit of its own (busybox httpd answering exit-a or
 # exit-b, and a slow download) and a stand-in for its internal listener,
 # which serves the relay's list and its devices' subscriptions. Under
-# own-site,mkcp,hysteria2, as a relay of 0.28 has it, own-site deprecated and
-# adding nothing (relay.test, Caddy's own CA, from init-args), a device of
+# mkcp,hysteria2 (relay.test, Caddy's own CA, from init-args), a device of
 # each group on each transport: REALITY, XHTTP behind the site, mKCP,
 # Hysteria2.
 #
@@ -116,7 +115,7 @@ set_config tunnel_group=b,a
 # Every stand-in server sends whatever it carries to its exit, so the
 # relay's probe of each server gets the exit's 200 and picks among them.
 set_config probe_url=http://exit.test/
-set_config installation.profile=own-site,mkcp,hysteria2
+set_config installation.profile=mkcp,hysteria2
 printf '%s' "${lines}" | sudo morzer secret set servers >/dev/null || die "could not set the two groups' lines"
 servers() { sudo morzer task run servers --output 2>&1 || true; }
 wait_for() { # <regex> [tries]: the servers task prints a matching line, 3 s apart

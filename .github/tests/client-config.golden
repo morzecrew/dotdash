@@ -1169,7 +1169,6 @@ connection reaches it; a link leaves DNS to the app's own settings:
 }
 
 --- stderr
-relays: the parameter is read for this release only, while it holds a line: move its lines into the relays secret, sudo morzer config get relays | sudo morzer secret set relays && sudo morzer config unset relays
 cdn_hosts: bad_x is not a host name; left out
 pools: line 4: nobody.example.net is no device name, relay host or CDN host
 cdn_extra: line 6: Xray refuses the extra for cdn-r2.example.net; dotdash's own through it
@@ -1468,7 +1467,6 @@ through the resolvers, not to it. UDP is dropped unless the upstream is SOCKS5
 with upstream_udp=true, so point the client's DNS at DoH or TCP and lookups
 ride the tunnel.
 --- stderr
-relays: the parameter is read for this release only, while it holds a line: move its lines into the relays secret, sudo morzer config get relays | sudo morzer secret set relays && sudo morzer config unset relays
 cdn_hosts: bad_x is not a host name; left out
 pools: line 4: nobody.example.net is no device name, relay host or CDN host
 cdn_extra: line 6: Xray refuses the extra for cdn-r2.example.net; dotdash's own through it
@@ -1504,7 +1502,6 @@ through the relay y.example.com: https://y.example.com/3d19227544c893563ff340205
 through the relay s.example.com: https://s.example.com/3d19227544c893563ff340205bd33f2c
 
 --- stderr
-relays: the parameter is read for this release only, while it holds a line: move its lines into the relays secret, sudo morzer config get relays | sudo morzer secret set relays && sudo morzer config unset relays
 cdn_hosts: bad_x is not a host name; left out
 pools: line 4: nobody.example.net is no device name, relay host or CDN host
 cdn_extra: line 6: Xray refuses the extra for cdn-r2.example.net; dotdash's own through it
@@ -1771,7 +1768,6 @@ connection reaches it; a link leaves DNS to the app's own settings:
 }
 
 --- stderr
-relays: the parameter is read for this release only, while it holds a line: move its lines into the relays secret, sudo morzer config get relays | sudo morzer secret set relays && sudo morzer config unset relays
 cdn_hosts: bad_x is not a host name; left out
 pools: line 4: nobody.example.net is no device name, relay host or CDN host
 cdn_extra: line 6: Xray refuses the extra for cdn-r2.example.net; dotdash's own through it
@@ -1958,7 +1954,6 @@ connection reaches it; a link leaves DNS to the app's own settings:
 }
 
 --- stderr
-relays: the parameter is read for this release only, while it holds a line: move its lines into the relays secret, sudo morzer config get relays | sudo morzer secret set relays && sudo morzer config unset relays
 relays: line 2: its name is an earlier relay/1 line's, ignoring case; left out
 relays: line 3: the kcp= field of 203.0.113.12 is not <port>,<header>,<seed>[,<open>]; no mKCP link through it
 relays: line 4: the hy2= field of 203.0.113.13 is not <port>[,<key>[,<pin>]]; no Hysteria2 link through it
@@ -2142,7 +2137,6 @@ through the resolvers, not to it. UDP is dropped unless the upstream is SOCKS5
 with upstream_udp=true, so point the client's DNS at DoH or TCP and lookups
 ride the tunnel.
 --- stderr
-relays: the parameter is read for this release only, while it holds a line: move its lines into the relays secret, sudo morzer config get relays | sudo morzer secret set relays && sudo morzer config unset relays
 === servers naming none
 --- exit 0
 == phone ==
@@ -2211,17 +2205,14 @@ entry_port is not a port: x
 === --check, the fleet
 --- exit 0
 --- stderr
-warning: relays: the parameter is read for this release only, while it holds a line: move its lines into the relays secret, sudo morzer config get relays | sudo morzer secret set relays && sudo morzer config unset relays
 cdn_hosts: bad_x is not a host name; left out
 warning: pools: line 4: nobody.example.net is no device name, relay host or CDN host
-warning: relay_flags: no via=, so no relay's list holds another relay: one that goes through another (its via secret) needs "<relay> via=<other>" here, or that one no longer lets it in
 cdn_extra: line 6: Xray refuses the extra for cdn-r2.example.net; dotdash's own through it
 cdn_extra: line 7: it does not start with a host name; left out
 cdn_extra: line 8: the extra for cdn-p.example.net is not a JSON object; dotdash's own through it
 === --check, every line said
 --- exit 0
 --- stderr
-warning: relays: the parameter is read for this release only, while it holds a line: move its lines into the relays secret, sudo morzer config get relays | sudo morzer secret set relays && sudo morzer config unset relays
 relays: line 2: its name is an earlier relay/1 line's, ignoring case; left out
 relays: line 3: the kcp= field of 203.0.113.12 is not <port>,<header>,<seed>[,<open>]; no mKCP link through it
 relays: line 4: the hy2= field of 203.0.113.13 is not <port>[,<key>[,<pin>]]; no Hysteria2 link through it
@@ -2238,7 +2229,6 @@ relays: line 15: its site is malformed; left out
 relays: line 16: a relay/1 line starts with 8 fields, relay/1 <name> <nonce> <host> <site> <public key> <short id> <encryption>; left out
 relays: line 17: not a relay/1 line, and lines of 0.18 aren't read any more: replace it with the relay/1 line its relay-entry prints once the relay runs 0.19 or later; left out
 relay_flags: line 1: the off= of n is not <path>[,<path>]; ignored
-warning: relay_flags: no via=, so no relay's list holds another relay: one that goes through another (its via secret) needs "<relay> via=<other>" here, or that one no longer lets it in
 === off= names CDNs
 --- exit 0
 == phone ==
@@ -2333,7 +2323,6 @@ connection reaches it; a link leaves DNS to the app's own settings:
 }
 
 --- stderr
-relays: the parameter is read for this release only, while it holds a line: move its lines into the relays secret, sudo morzer config get relays | sudo morzer secret set relays && sudo morzer config unset relays
 relays: line 4: the off= field of 203.0.113.5 names cdn:a..b, not reality, xhttp, mkcp, hysteria2 or cdn:<host>; ignored
 relay_flags: line 5: the off= of f is not <path>[,<path>]; ignored
 === relay/1 lines, relay_flags, a name
@@ -2718,7 +2707,6 @@ connection reaches it; a link leaves DNS to the app's own settings:
 }
 
 --- stderr
-relays: the parameter is read for this release only, while it holds a line: move its lines into the relays secret, sudo morzer config get relays | sudo morzer secret set relays && sudo morzer config unset relays
 === --relay r1, the URLs
 --- exit 0
 == phone ==
@@ -2731,7 +2719,6 @@ through the relay r1.example.com: https://r1.example.com/9b0cb388ceaa5fdc1b7d853
 through the relay r1.example.com: https://r1.example.com/3d19227544c893563ff340205bd33f2c
 
 --- stderr
-relays: the parameter is read for this release only, while it holds a line: move its lines into the relays secret, sudo morzer config get relays | sudo morzer secret set relays && sudo morzer config unset relays
 === hysteria2_cert=own, several servers and relays' pins
 --- exit 0
 == phone ==

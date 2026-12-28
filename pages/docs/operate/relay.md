@@ -294,7 +294,7 @@ domain. Point a domain at it, open port 80, and give it the domain:
 
 ```sh
 sudo morzer config set installation.domains=relay.example.net
-sudo morzer update --stage && sudo morzer update --to <version>
+sudo morzer update --stage && sudo morzer update --to 0.43.1
 sudo morzer task run relay-entry --output
 ```
 
@@ -305,12 +305,21 @@ links, with the subscription URL through the relay.
 !!! warning
     Until devices have the new links, their links through the relay fail.
 
-### Roll back to 0.28
+### The `own-site` profile
 
-0.28 needs `own-site` in `installation.profile`, or the rollback fails. Put
-it back first, beside the profiles the relay runs:
+Releases after 0.43 have no `own-site` profile, and a relay whose profile still
+names it refuses to update. See what it runs, then set the same list without
+`own-site`:
 
 ```sh
-sudo morzer config set installation.profile=own-site,mkcp   # own-site and what it runs
-sudo morzer rollback
+sudo morzer config get installation.profile
+sudo morzer config set installation.profile=mkcp   # what it runs, less own-site
 ```
+
+If `own-site` is all it names, unset the profile instead:
+
+```sh
+sudo morzer config unset installation.profile
+```
+
+A relay older than 0.29 goes to 0.43.1 first, which still takes the profile.
