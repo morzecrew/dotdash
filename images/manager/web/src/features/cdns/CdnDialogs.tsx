@@ -479,7 +479,7 @@ function Step({n, title, children}: {n: number; title: ReactNode; children?: Rea
  * A CDN's setup, from its machine's facts: at the CDN (origin, Host, XHTTP settings for a door), on a relay what its
  * morzer needs, then Publish and the check. Fetched after a step-up and kept in no cache: it carries the CDN path.
  */
-export function ChecklistBody({cdn}: {cdn: Cdn}) {
+function ChecklistBody({cdn}: {cdn: Cdn}) {
     const stepUp = useStepUp()
     const machines = useQuery(machinesQuery).data ?? []
     const q = useQuery({

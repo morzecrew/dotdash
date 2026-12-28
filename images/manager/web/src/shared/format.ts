@@ -19,7 +19,3 @@ export function ago(seconds: number, now = Date.now() / 1000, short = false): st
     }
     return format.format(Math.round(value), 'year')
 }
-
-/** An ISO date as a short local date and time. */
-export const dateTime = (iso: string) =>
-    new Date(iso).toLocaleString('en-GB', {dateStyle: 'medium', timeStyle: 'short'})

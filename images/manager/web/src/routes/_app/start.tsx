@@ -10,11 +10,11 @@ import {machinesQuery} from '@/features/machines/api'
 export const Route = createFileRoute('/_app/start')({
     loader: ({context: {queryClient}}) =>
         Promise.all([
-            queryClient.ensureQueryData(authorityQuery),
-            queryClient.ensureQueryData(backupsQuery),
-            queryClient.ensureQueryData(machinesQuery),
-            queryClient.ensureQueryData(devicesQuery),
-            queryClient.ensureQueryData(groupsQuery),
+            queryClient.query({...authorityQuery, staleTime: 'static'}),
+            queryClient.query({...backupsQuery, staleTime: 'static'}),
+            queryClient.query({...machinesQuery, staleTime: 'static'}),
+            queryClient.query({...devicesQuery, staleTime: 'static'}),
+            queryClient.query({...groupsQuery, staleTime: 'static'}),
         ]),
     component: SetupChecklist,
 })

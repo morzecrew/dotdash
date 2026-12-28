@@ -4,7 +4,6 @@ import {api, unwrap, type Schemas} from '@/shared/api/client'
 
 export type Preview = Schemas['Preview']
 export type MachineChanges = Schemas['MachineChanges']
-export type Sent = Schemas['Sent']
 
 export const applyQuery = queryOptions({
     queryKey: ['draft', 'apply'],

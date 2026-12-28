@@ -4,12 +4,10 @@ import {SHARE_STEP, SPANS, type Span} from '@/features/machines/history'
 import {api, unwrap, type Schemas} from '@/shared/api/client'
 
 export type Cdn = Schemas['CdnView']
-export type CdnHost = Schemas['CdnHostView']
 export type CdnState = Cdn['state']
 export type Unclaimed = Schemas['UnclaimedHost']
-export type Checklist = Schemas['CdnChecklist']
 export type HostIn = Schemas['HostIn']
-export type NewCdn = Schemas['NewCdn']
+type NewCdn = Schemas['NewCdn']
 export type CdnEdit = Schemas['CdnEdit']
 
 /** Under 'draft': an edit anywhere in the draft refreshes them (draftChanged). The observe loop reads every 10 min. */

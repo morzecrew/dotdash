@@ -5,7 +5,7 @@ import {api, ApiError, unwrap, type Schemas} from '@/shared/api/client'
 
 import {createPasskey, getPasskey} from './webauthn'
 
-export type Factors = Schemas['Factors']
+type Factors = Schemas['Factors']
 export type Passkey = Schemas['PasskeyInfo']
 
 /** The operator's login factors; also the session probe: it answers 401 without one. */
@@ -19,7 +19,7 @@ export const hasFactor = (f: Factors) => f.passkeys.length > 0 || f.totp
 /** For a route's `beforeLoad`: the factors of the session, or a redirect to Sign in. */
 export async function requireSession(queryClient: QueryClient): Promise<Factors> {
     try {
-        return await queryClient.fetchQuery({...factorsQuery, staleTime: 10_000})
+        return await queryClient.query({...factorsQuery, staleTime: 10_000})
     } catch (error) {
         if (error instanceof ApiError && error.status === 401) throw redirect({to: '/sign-in'})
         throw error

@@ -14,7 +14,6 @@ writes nothing.
 
 import hashlib
 import json
-import re
 from collections import Counter, defaultdict
 from collections.abc import Sequence
 from typing import Literal
@@ -26,7 +25,7 @@ from ..core.health import CERT_DAYS
 from ..core.roster import App, Machine, Target
 from . import acme
 from .aggregate import Aggregate, Dismissal, Outcome
-from .apply import takes_relay_cdns, takes_relay_fronts
+from .apply import minor, takes_relay_cdns, takes_relay_fronts
 from .cleanip import IpCheck
 from .ipapi import IpapiCheck
 from .views import epoch, exits_by, site
@@ -68,11 +67,6 @@ class Check(BaseModel):
     at: int | None = None
     # Set aside by the operator, while that holds (mark).
     dismissed: Dismissed | None = None
-
-
-def _version(text: str | None) -> tuple[int, int] | None:
-    m = re.match(r"(\d+)\.(\d+)\.", text or "")
-    return (int(m[1]), int(m[2])) if m else None
 
 
 def _named(names: list[str]) -> str:
@@ -315,7 +309,7 @@ def machines(net: Aggregate) -> list[Check]:
     for m in joined:
         if (row := o.rows.get(m.name)) is None:
             continue
-        v = _version(row.get("morzer"))
+        v = minor(row.get("morzer"))
         (unsaid if v is None else old if v < MORZER else []).append(m.name)
     out.append(Check(key="morzer", area="machines", state="warning" if old else "unknown" if unsaid else "pass",
                      title="Machines run morzer 0.21 or later",

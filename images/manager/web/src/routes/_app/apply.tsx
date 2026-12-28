@@ -6,6 +6,9 @@ import {networkQuery} from '@/features/network/api'
 
 export const Route = createFileRoute('/_app/apply')({
     loader: ({context: {queryClient}}) =>
-        Promise.all([queryClient.ensureQueryData(applyQuery), queryClient.ensureQueryData(networkQuery)]),
+        Promise.all([
+            queryClient.query({...applyQuery, staleTime: 'static'}),
+            queryClient.query({...networkQuery, staleTime: 'static'}),
+        ]),
     component: ApplyPage,
 })

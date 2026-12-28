@@ -5,7 +5,7 @@ import type {ReactNode} from 'react'
 import {MenuContent, MenuItem, MenuSeparator} from './Menu'
 
 /** One choice: a count after it, or why it can't be picked (disabled) in its place. */
-export type PickerOption = {value: string; count?: number; disabled?: boolean; hint?: string}
+type PickerOption = {value: string; count?: number; disabled?: boolean; hint?: string}
 
 type Common = {
     options: PickerOption[]

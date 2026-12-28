@@ -24,7 +24,7 @@ export const historyQuery = (machine: string, span: Span, canary?: string) =>
     })
 
 /** Points this far apart, or nearer, are joined (and neighbouring steps always): canaries read about hourly. */
-export const GAP = 2 * 3600
+const GAP = 2 * 3600
 /** The palette's slots: a chart draws this many lines at most. */
 export const SLOTS = 8
 /** Paths in the order devices try them, so each keeps its colour whatever a span shows. */
@@ -201,7 +201,7 @@ export const mean = (values: number[]) => (values.length ? values.reduce((a, b) 
 export const change = (now: number | null, before: number | null) =>
     now === null || before === null ? null : Math.round((now - before) * 10) / 10
 
-export interface Card {
+interface Card {
     /** A path, an upstream's tag, a leg's <group>/<host>; on a canary's page, a target. */
     id: string
     /** Its share up over the span, in %; null with nothing read. */

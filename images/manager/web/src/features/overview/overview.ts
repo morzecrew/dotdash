@@ -58,7 +58,7 @@ export const overSlow = (machines: Machine[], slow: SlowOf) =>
 /** A share as a whole percentage, or null when there is nothing to share. */
 export const percent = (part: number, whole: number) => (whole ? Math.round((part / whole) * 100) : null)
 
-export type Attention = {
+type Attention = {
     key: string
     tone: 'bad' | 'warn'
     title: string

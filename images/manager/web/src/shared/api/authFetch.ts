@@ -5,16 +5,16 @@
 const OPEN =
     /^\/api\/(status|setup|unlock|auth\/(passkey|passkey\/options|totp|recovery-code|recovery\/start|recovery\/finish|refresh|logout))$/
 /** The route guards' session probe: refreshed like any call, but the guard redirects by itself. */
-export const PROBE = '/api/auth/factors'
+const PROBE = '/api/auth/factors'
 
 /**
  * How long a request may go unanswered before it fails, so a hung connection (a half-dead SSH tunnel, a front that
  * holds it) surfaces as an error the page can retry instead of a spinner until a reload. Reads answer from memory: a
  * read that takes 30 s is a dead connection. A write may wait on the bucket (60 s a call) and morzer (120 s a call).
  */
-export const READ_MS = 30_000
+const READ_MS = 30_000
 // ponytail: one budget for every write; per-route budgets if a large fleet's Publish ever needs longer.
-export const WRITE_MS = 600_000
+const WRITE_MS = 600_000
 
 /** `fetch` that gives up after `ms`, and still when its own signal aborts (React Query cancelling it). */
 export function timedFetch(input: Request | string, init: RequestInit = {}, ms = READ_MS): Promise<Response> {

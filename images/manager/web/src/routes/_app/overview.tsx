@@ -1,3 +1,4 @@
+import {noop} from '@tanstack/react-query'
 import {createFileRoute} from '@tanstack/react-router'
 
 import {applyQuery, deploymentsQuery} from '@/features/apply/api'
@@ -13,19 +14,19 @@ import {OverviewPage} from '@/features/overview/OverviewPage'
 export const Route = createFileRoute('/_app/overview')({
     loader: ({context: {queryClient}}) => {
         // Not waited for: the page shows without them, and fills in as they come.
-        void queryClient.prefetchQuery(checksQuery)
-        void queryClient.prefetchQuery(deploymentsQuery)
-        void queryClient.prefetchQuery(applyQuery)
-        void queryClient.prefetchQuery(activityQuery)
-        void queryClient.prefetchQuery(fleetHistoryQuery('day'))
+        void queryClient.query(checksQuery).catch(noop)
+        void queryClient.query(deploymentsQuery).catch(noop)
+        void queryClient.query(applyQuery).catch(noop)
+        void queryClient.query(activityQuery).catch(noop)
+        void queryClient.query(fleetHistoryQuery('day')).catch(noop)
         return Promise.all([
-            queryClient.ensureQueryData(machinesQuery),
-            queryClient.ensureQueryData(groupsQuery),
-            queryClient.ensureQueryData(devicesQuery),
-            queryClient.ensureQueryData(networkQuery),
+            queryClient.query({...machinesQuery, staleTime: 'static'}),
+            queryClient.query({...groupsQuery, staleTime: 'static'}),
+            queryClient.query({...devicesQuery, staleTime: 'static'}),
+            queryClient.query({...networkQuery, staleTime: 'static'}),
             // The setup checklist's, until the first Publish.
-            queryClient.ensureQueryData(authorityQuery),
-            queryClient.ensureQueryData(backupsQuery),
+            queryClient.query({...authorityQuery, staleTime: 'static'}),
+            queryClient.query({...backupsQuery, staleTime: 'static'}),
         ])
     },
     component: OverviewPage,

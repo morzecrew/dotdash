@@ -65,8 +65,6 @@ export const draftIt = (kind: UpdateLine) => unwrap(api.POST('/api/updates/{kind
  */
 export const draftChanged = (queryClient: QueryClient) => queryClient.invalidateQueries({queryKey: ['draft']})
 
-export type HintView = Schemas['HintView']
-
 export const hintQuery = queryOptions({
     queryKey: ['hint'],
     queryFn: () => unwrap(api.GET('/api/network/hint')),

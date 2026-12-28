@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field
 from .. import Refused
 from ..app import draft, tickets, views
 from ..app.aggregate import Aggregate
-from ..core.roster import COVER_APPS, App, app_name
+from ..core.roster import COVER_APPS, NAME, App, app_name
 from .auth import client, origin_of, require_recent_auth
 from .network import edit, machine_views, network_of
 
@@ -177,7 +177,7 @@ async def make_ticket(name: str, body: TicketRequest, request: Request) -> Ticke
     a = net.signer
     if a is None or not (a.public and a.recipient):
         raise exc.conflict("Set up the bucket and make the authority first", code="manager.no_authority")
-    if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,31}", name):
+    if not re.fullmatch(NAME, name):
         raise exc.validation(f"{name!r} is not 1 to 32 lowercase letters, digits and dashes", code="manager.invalid")
     m = net.draft.roster.find(name)
     host = None

@@ -8,11 +8,11 @@ export const Route = createFileRoute('/_app/devices')({
     validateSearch: readSearch,
     loader: ({context: {queryClient}}) =>
         Promise.all([
-            queryClient.ensureQueryData(groupsQuery),
-            queryClient.ensureQueryData(devicesQuery),
-            queryClient.ensureQueryData(poolsQuery),
-            queryClient.ensureQueryData(poolHostsQuery),
-            queryClient.ensureQueryData(networkQuery),
+            queryClient.query({...groupsQuery, staleTime: 'static'}),
+            queryClient.query({...devicesQuery, staleTime: 'static'}),
+            queryClient.query({...poolsQuery, staleTime: 'static'}),
+            queryClient.query({...poolHostsQuery, staleTime: 'static'}),
+            queryClient.query({...networkQuery, staleTime: 'static'}),
         ]),
     component: DevicesPage,
 })
