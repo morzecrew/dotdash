@@ -108,10 +108,10 @@ images:
   # (manager-release.yml rewrites this line). Committed, it names the last
   # release's, which Renovate moves on: what a pull request's and the dev
   # channel's bundles install.
-  manager: ghcr.io/morzecrew/dotdash/images/manager:0.31.0@sha256:9cb901315fb9739b788650a895eee14501a522346b51b4923c55a56d2f3b22a1
+  manager: ghcr.io/morzecrew/dotdash/images/manager:0.43.1@sha256:86b3f409d49ab25bc1f67b3325d6d8a5200a4590634c8f0e9a04fd1c24b6ad33
   # The front's, under a domain: the server bundle's Caddy, with the acme-dns
   # DNS module for cert_issuer=acme-dns.
-  caddy: ghcr.io/morzecrew/caddy-acmedns:2.11.9@sha256:7301bf1d9a57402697bfbc0e923e2a5e1776f2c0d5e89c0f9ab5adbfb81fe78c
+  caddy: ghcr.io/morzecrew/caddy-acmedns:2.11.9@sha256:74cccf16f33a975027eed7223a813c4c1b5a19e5a2fa9ca8769ae2aa6fda772c
 
 # Rendered whatever the domain; Compose reads them as env files (morzer.yaml,
 # front-caddy-on.yaml), so a change re-creates the service that reads one, never

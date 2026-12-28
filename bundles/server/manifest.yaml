@@ -388,18 +388,18 @@ images:
   xray: ghcr.io/morzecrew/xray:26.12.22@sha256:61c15a9bd5c635fe99c0f4f885223b151f355bed1277da7765a307a2577ff393
   # Upstream's Caddy with the acme-dns DNS module, for cert_issuer=acme-dns;
   # otherwise as upstream's image, whose shell the tasks also use.
-  caddy: ghcr.io/morzecrew/caddy-acmedns:2.11.9@sha256:7301bf1d9a57402697bfbc0e923e2a5e1776f2c0d5e89c0f9ab5adbfb81fe78c
+  caddy: ghcr.io/morzecrew/caddy-acmedns:2.11.9@sha256:74cccf16f33a975027eed7223a813c4c1b5a19e5a2fa9ca8769ae2aa6fda772c
   # The openvpn profile's OpenVPN client, whose kill switch drops the default
   # routes before anything runs (platform-images, images/openvpn); and the
   # shaper profile's tc, from its iproute2.
-  openvpn: ghcr.io/morzecrew/openvpn:2.6.23@sha256:1eb933725595a2f8751feaeef7d8bb9ee70d7ea0de24fa3b9391922cc8cc6755
+  openvpn: ghcr.io/morzecrew/openvpn:2.6.23@sha256:7b761c56b38cba4adcaaddea3adc442639e5a49c30f99dfd26c70910e97d5c80
   # The warm profile's keeper of ready connections to the upstreams' proxies
   # (platform-images, images/proxy-warm).
-  warm: ghcr.io/morzecrew/proxy-warm:0.1.1@sha256:c92e34f9923994c36fd368d6ebfada7eee5d340b803e116de003c66736a7cae5
+  warm: ghcr.io/morzecrew/proxy-warm:0.1.1@sha256:234607f968118f69126c127a99c07cb417b66b5db1007b7f75f7509108f2eea0
   # The openflux profile's exits, OpenFlux's core built from a release tag's
   # source, its exit's UDP kept behind its upstream proxy (platform-images,
   # images/openflux).
-  openflux: ghcr.io/morzecrew/openflux:0.17.1@sha256:fce40865b7407cf98f74c9dc26f6ec81ec785cc1decdfc8f4432af76938f4163
+  openflux: ghcr.io/morzecrew/openflux:0.17.1@sha256:0be049e7d4c4c77a5e6851952877a11d26c04a5dc08dfe9e8ef8e51d0189c19b
 
 # Xray's config. Morzer renders one file Compose can mount (<etc>/application.yaml);
 # its content is JSON, which is also YAML. Secrets are not in it: it holds
