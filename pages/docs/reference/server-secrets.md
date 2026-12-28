@@ -29,8 +29,10 @@ resend them or let subscriptions pick them up.
 
 ## Moving relays into the secret
 
-While the deprecated `relays` parameter holds a line, the server reads it in
-place of the secret. Move it on every server:
+A server up to 0.43 could keep these lines in the `relays` parameter, which later
+releases don't read. If `sudo morzer config get relays` prints a line that starts
+with `relay/1`, move the lines **before** you update, or the server lets no relay
+in:
 
 ```sh
 sudo morzer config get relays | sudo morzer secret set relays && sudo morzer config unset relays

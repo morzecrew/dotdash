@@ -392,16 +392,12 @@ def render(net: Network, state: dict, facts: dict, burnt: set[str] | frozenset[s
         if s.name in cdn_named:
             carried = {h for r in listed for h in fronts(facts[r.name])} | set(cdns.server_hosts(net, s))
             doc["parameters"]["cdn_names"] = "\n".join(cdns.names(net, carried)) or "none"
-        # The relays in the relays secret and, the same lines, in the parameter
-        # that held them before 0.21, which a 0.21 server reads in the secret's
-        # place while it holds a line. A server of 0.20 with 0.21 staged applies
-        # the parameter now and keeps the secret for 0.21: unsetting the
-        # parameter there would leave it no relays until it installs 0.21.
-        # apply.documents drops the parameter again for a server whose fleet
-        # row says 0.21 or later, and unsets it there.
+        # The relays go in the secret alone: a server refuses a document whole
+        # that names the parameter which held them until 0.43, once its
+        # release has none.
         if relays:
             doc["secrets"]["relays"] = relays
-        texts = (("relays", relays), ("relay_flags", flags), ("pools", pools))
+        texts = (("relay_flags", flags), ("pools", pools))
         doc["parameters"].update({name: value for name, value in texts if value})
         if unset := [name for name, value in texts if not value]:
             doc["unset"] = {"parameters": unset}

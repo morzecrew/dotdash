@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Relays (the relays parameter's relay/1 lines, as dotdash-relay's relay-entry
+# Relays (the relays secret's relay/1 lines, as dotdash-relay's relay-entry
 # task prints them, and relay_flags). With none set, client-config prints no
 # relay link and its config no relay outbound. With two relay lines and a
 # comment, every device gets a REALITY link per relay, named by the relay's
@@ -12,6 +12,10 @@
 # shellcheck source=/dev/null
 . /rig/smoke-lib.sh
 set -euo pipefail
+
+# The relays secret by a document, as a manager's comes: applied, checked for
+# health and rolled back as one operation, where secret set only restarts.
+set_relays() { jq -Rs '{secrets: {relays: .}}' | sudo morzer config apply; }
 
 out() { sudo morzer task run client-config --output -- --full; }
 param() { sed -n "s/.*[?&]$2=\([^&#]*\).*/\1/p" <<<"$1"; }
@@ -32,7 +36,7 @@ devices=$(grep -c . <<<"${ids}")
 
 printf '# two relays\n%s\n\n%s\n' \
   "relay/1 relay-a 0123456789abcdef relay-a.test site-a.test pbkA000000000000000000000000000000000000000 0011223344556677 mlkem768x25519plus.native.0rtt.a" \
-  "relay/1 relay-b fedcba9876543210 198.51.100.7 site-b.test pbkB000000000000000000000000000000000000000 8899aabbccddeeff mlkem768x25519plus.native.0rtt.b" | sudo morzer config set --set-file relays=- >/dev/null
+  "relay/1 relay-b fedcba9876543210 198.51.100.7 site-b.test pbkB000000000000000000000000000000000000000 8899aabbccddeeff mlkem768x25519plus.native.0rtt.b" | set_relays >/dev/null
 text=$(out)
 links=$(relay_links "${text}")
 [ "$(grep -c . <<<"${links}")" = $((2 * devices)) ] \
@@ -58,7 +62,7 @@ done <<<"${links}"
 # An own-site relay that gives its XHTTP path: an XHTTP link through it too,
 # over TLS under its site with its path and encryption, and an outbound.
 printf '%s\n' "relay/1 relay-c 0123456789abcdef 198.51.100.8 relay-c.test pbkC000000000000000000000000000000000000000 0123456789abcdef mlkem768x25519plus.native.0rtt.c xhttp=00112233445566778899aabbccddeeff" |
-  sudo morzer config set --set-file relays=- >/dev/null
+  set_relays >/dev/null
 text=$(out)
 xlinks=$(grep '^vless://.*#relay-c%20%C2%B7%20xhttp$' <<<"${text}" || true)
 [ "$(grep -c . <<<"${xlinks}")" = "${devices}" ] || die "expected an XHTTP link through the own-site relay for each device"
@@ -79,7 +83,7 @@ printf '%s\n' \
   "relay/1 relay-c 0123456789abcdef 198.51.100.8 relay-c.test pbkC000000000000000000000000000000000000000 0123456789abcdef mlkem768x25519plus.native.0rtt.c xhttp=00112233445566778899aabbccddeeff cdn=cdn-a.test,cdn-b.test" \
   "relay/1 relay-e 0123456789abcdee 198.51.100.10 site-e.test pbkE000000000000000000000000000000000000000 0011223344556677 mlkem768x25519plus.native.0rtt.e" \
   "relay/1 relay-f 0123456789abcdff 198.51.100.11 relay-f.test pbkF000000000000000000000000000000000000000 0011223344556677 mlkem768x25519plus.native.0rtt.f xhttp=00112233445566778899aabbccddeeff" |
-  sudo morzer config set --set-file relays=- >/dev/null
+  set_relays >/dev/null
 text=$(out)
 clinks=$(grep '^vless://.*#relay-c%20%C2%B7%20cdn%20[0-9]$' <<<"${text}" || true)
 [ "$(grep -c . <<<"${clinks}")" = $((2 * devices)) ] || die "expected a link per CDN in front of the relay for each device"
@@ -111,7 +115,7 @@ echo "46-relays.sh: CDNs in front of an own-site relay add a packet-up link and 
 printf '%s\n' \
   "relay/1 relay-c 0123456789abcdef 198.51.100.8 relay-c.test pbkC000000000000000000000000000000000000000 0123456789abcdef mlkem768x25519plus.native.0rtt.c xhttp=00112233445566778899aabbccddeeff cdn=cdn-a.test cdnpath=aabbccddeeff001122334455" \
   "relay/1 relay-f 0123456789abcdff 198.51.100.11 relay-f.test pbkF000000000000000000000000000000000000000 0011223344556677 mlkem768x25519plus.native.0rtt.f xhttp=00112233445566778899aabbccddeeff cdn=cdn-f.test" |
-  sudo morzer config set --set-file relays=- >/dev/null
+  set_relays >/dev/null
 text=$(out)
 l=$(grep -m1 '#relay-c%20%C2%B7%20cdn$' <<<"${text}") || die "no link through the CDN of the relay with a CDN path"
 [ "$(param "$l" path)" = "%2Faabbccddeeff001122334455" ] || die "the CDN link does not take the relay's CDN path: $(param "$l" path)"
@@ -131,7 +135,7 @@ echo "46-relays.sh: a relay's CDN path gives disguised CDN links and outbounds; 
 # <seed>): an mKCP link through it too, to its port with its header and seed,
 # and an outbound with the same masks.
 printf '%s\n' "relay/1 relay-d 0123456789abcddd 198.51.100.9 site-d.test pbkD000000000000000000000000000000000000000 0011223344556677 mlkem768x25519plus.native.0rtt.d kcp=9447,dtls,00112233445566778899aabbccddeeff" |
-  sudo morzer config set --set-file relays=- >/dev/null
+  set_relays >/dev/null
 text=$(out)
 klinks=$(grep '^vless://.*#relay-d%20%C2%B7%20kcp$' <<<"${text}" || true)
 [ "$(grep -c . <<<"${klinks}")" = "${devices}" ] || die "expected an mKCP link through the relay for each device"
@@ -152,7 +156,7 @@ echo "46-relays.sh: a relay with mKCP adds an mKCP link and outbound through it"
 # link drops headerType and seed for the whole mask list in fm=, that list
 # carries the noise mask, and so does the outbound.
 printf '%s\n' "relay/1 relay-d 0123456789abcddd 198.51.100.9 site-d.test pbkD000000000000000000000000000000000000000 0011223344556677 mlkem768x25519plus.native.0rtt.d kcp=9447,dtls,00112233445566778899aabbccddeeff,quic" |
-  sudo morzer config set --set-file relays=- >/dev/null
+  set_relays >/dev/null
 text=$(out)
 l=$(grep -m1 '^vless://.*#relay-d%20%C2%B7%20kcp$' <<<"${text}") || die "no opener relay mKCP link"
 { [ -z "$(param "$l" headerType)" ] && [ -z "$(param "$l" seed)" ] && [ -n "$(param "$l" fm)" ]; } \
@@ -170,7 +174,7 @@ echo "46-relays.sh: a relay advertising the opener carries the mask in fm= throu
 # address. (The same flag on a relay with no CDN is refused at apply.)
 printf '%s\n' \
   "relay/1 relay-g 0123456789abcdef 198.51.100.12 relay-g.test pbkG000000000000000000000000000000000000000 0123456789abcdef mlkem768x25519plus.native.0rtt.g xhttp=00112233445566778899aabbccddeeff kcp=9447,dtls,00112233445566778899aabbccddeeff cdn=cdn-g.test cdn-only" |
-  sudo morzer config set --set-file relays=- >/dev/null
+  set_relays >/dev/null
 text=$(out)
 links=$(relay_links "${text}")
 [ "$(grep -c . <<<"${links}")" = "${devices}" ] && ! grep -qv '#relay-g%20%C2%B7%20cdn$' <<<"${links}" ||
@@ -186,7 +190,7 @@ echo "46-relays.sh: a cdn-only relay gives its CDN link and outbound alone"
 # (hy2= on a relay with no site of its own, so no certificate, is refused at
 # apply.)
 printf '%s\n' "relay/1 relay-h 0123456789abcdef 198.51.100.13 relay-h.test pbkH000000000000000000000000000000000000000 0123456789abcdef mlkem768x25519plus.native.0rtt.h xhttp=00112233445566778899aabbccddeeff hy2=8443" |
-  sudo morzer config set --set-file relays=- >/dev/null
+  set_relays >/dev/null
 text=$(out)
 hlinks=$(grep '^hysteria2://.*#relay-h%20%C2%B7%20hy2$' <<<"${text}" || true)
 [ "$(grep -c . <<<"${hlinks}")" = "${devices}" ] || die "expected a Hysteria2 link through the relay for each device"
@@ -212,7 +216,7 @@ echo "46-relays.sh: a relay with Hysteria2 adds a link and outbound through it; 
 # relay_flags): devices get none of those through it, and its other links as
 # before.
 printf '%s\n' "relay/1 relay-c 0123456789abcdef 198.51.100.8 relay-c.test pbkC000000000000000000000000000000000000000 0123456789abcdef mlkem768x25519plus.native.0rtt.c xhttp=00112233445566778899aabbccddeeff kcp=9447,dtls,00112233445566778899aabbccddeeff" |
-  sudo morzer config set --set-file relays=- >/dev/null
+  set_relays >/dev/null
 printf 'relay-c off=reality,mkcp\n' | sudo morzer config set --set-file relay_flags=- >/dev/null
 text=$(out)
 ! grep -q '#relay-c%20%C2%B7%20reality$' <<<"${text}" || die "off=reality left a REALITY link through the relay"
@@ -242,7 +246,7 @@ echo "46-relays.sh: split keeps the relay's REALITY outbound in the config, spli
 printf 'relay-b standby\n' | sudo morzer config set --set-file relay_flags=- >/dev/null
 printf '%s\n%s\n' "relay/1 relay-a 0123456789abcdef relay-a.test site-a.test pbkA000000000000000000000000000000000000000 0011223344556677 mlkem768x25519plus.native.0rtt.a" \
   "relay/1 relay-b fedcba9876543210 198.51.100.7 site-b.test pbkB000000000000000000000000000000000000000 8899aabbccddeeff mlkem768x25519plus.native.0rtt.b" |
-  sudo morzer config set --set-file relays=- >/dev/null
+  set_relays >/dev/null
 text=$(out)
 last=$(grep -E '^(vless|hysteria2)://' <<<"${text}" | tail -n 1)
 [[ ${last} == *@198.51.100.7:443\?*"#relay-b%20%C2%B7%20reality" ]] || die "a standby relay's links do not come last"
@@ -257,6 +261,6 @@ grep -qF 'the standby relays only when none answers' <<<"${text}" || die "the co
 echo "46-relays.sh: a standby relay's links come last, its outbound first and outside the balancer and the checks"
 
 sudo morzer config unset relay_flags >/dev/null
-sudo morzer config unset relays >/dev/null
+set_relays <<<"# none" >/dev/null
 [ -z "$(relay_links "$(out)")" ] || die "relay links remain once relays is unset"
 echo "46-relays.sh: a link and an outbound per relay and device, none with relays unset"

@@ -207,7 +207,6 @@ flags_of() {
   printf '%s\n' "$relay_flags" | awk -v r="$1" '$1 == r { for (i = 2; i <= NF; i++)
     if ($i == "standby" || $i == "split" || $i ~ /^off=[A-Za-z0-9.:,-]+$/) printf "%s ", $i }'
 }
-$relays_param && warn "relays: the parameter is read for this release only, while it holds a line: move its lines into the relays secret, sudo morzer config get relays | sudo morzer secret set relays && sudo morzer config unset relays"
 # The devices' names, lower-cased, as the image refuses a relay whose client
 # name, relay-<name>, is a device's.
 device_names=$(awk '$1 !~ /^#/ && NF > 1 { print tolower($2) }' /run/secrets/vless_clients)
@@ -445,14 +444,6 @@ printf '%s\n' "${RELAY_FLAGS:-}" | sed 's/#.*//' | awk 'NF { print NR, $0 }' | {
     esac
   done
 done; }
-# Before this release every relay's list carried every other relay's id;
-# now only those via= names (subscription.sh), so a chain set up by hand
-# needs via= before its servers update, or the relay behind loses its way
-# in. --check says so while two or more relays are in and no via= is.
-# ponytail: this release only; drop it in the next.
-if $check && [ "$(printf '%s\n' "$all_relays" | grep -c .)" -ge 2 ] && ! printf '%s\n' "$relay_flags" | grep -q '[[:space:]]via='; then
-  warn "relay_flags: no via=, so no relay's list holds another relay: one that goes through another (its via secret) needs \"<relay> via=<other>\" here, or that one no longer lets it in"
-fi
 # A relay comes in by the id derived for its relay/1 line, so a client named
 # as it is is likely the client it came in on before it had one, left in
 # vless_clients: a credential no one needs, and in every relay's device list.

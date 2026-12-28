@@ -66,7 +66,7 @@ IDS = {"canary-c2@a": "00000007-0000-4000-8000-000000000007"}
 # END BEFORE
 # What the manager of 0.27 rendered of BEFORE, made by it once (render(BEFORE,
 # fixed(), facts(), off={"r1": {"mkcp"}})): the first render after the
-# migration must match it.
+# migration must match it, less the relays parameter, which went after 0.43.
 GOLDEN = Path(__file__).parent / "fixtures" / "render-cdns-before.json"
 
 
@@ -298,7 +298,7 @@ def test_a_doors_path_is_secret_in_the_publish_preview_and_deployments(net):
     after = render(edited(net, lambda r: r["cdns"][door]["hosts"][0].update(path="e/new-tok")), st, facts(st))[0]
     assert "origin=o.example.net/e/new-tok" in after["a1"]["secrets"]["relays"]
     changes = {n: [(c.name, c.item, c.summary) for c in apply.diff(before[n], after[n])] for n in before}
-    assert changes["a1"] == [("relays", "r1", "changed")] * 2, "the secret, and the parameter of 0.20"
+    assert changes["a1"] == [("relays", "r1", "changed")]
     assert [(n, i) for n, i, _ in changes["c1"]] == [("targets", None)] and "tok" not in repr(changes)
 
 

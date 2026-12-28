@@ -73,7 +73,6 @@ The server's parameters, profiles and tasks. Set a parameter with
 | --- | --- | --- |
 | `servers` | `self` | Comma-separated [servers](../guides/several-servers.md) sharing these keys. |
 | `name` | `none` | The group's name, 1 to 16 lowercase letters and digits starting with a letter, the same on every server. |
-| `relays` | a comment | Deprecated, [moved into the `relays` secret](server-secrets.md#moving-relays-into-the-secret). |
 | `relay_flags` | a comment | One `<name> <flag>...` line per relay, with the [flags below](#relay_flags). |
 | `cdn_hosts` | `none` | Comma-separated names of local [CDNs](../guides/cdn.md#a-local-cdn-for-restricted-networks) in front of this server. |
 | `cdn_extra` | `none` | `<name> <JSON object>` lines that give a CDN [its own XHTTP settings](../guides/cdn.md#a-cdn-that-fetches-in-plain-http). |

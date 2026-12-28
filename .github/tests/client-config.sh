@@ -44,12 +44,12 @@ enc=mlkem768x25519plus.native.0rtt.c2VlZA
 
 failed=0
 fail() { echo "FAIL: $*" >&2; failed=1; }
-cc() { # <env assignments...> -- <client-config arguments...>: its stdout; its stderr in $work/err. SECRET_RELAYS=<lines> goes in the relays secret, as RELAYS=<lines> in the relays parameter
+cc() { # <env assignments...> -- <client-config arguments...>: its stdout; its stderr in $work/err. RELAYS=<lines> goes in the relays secret
   local envs=()
   rm -f "$work/secrets/relays"
   while [ "$1" != -- ]; do
     case $1 in
-    SECRET_RELAYS=*) printf '%s\n' "${1#SECRET_RELAYS=}" >"$work/secrets/relays" ;;
+    RELAYS=*) printf '%s\n' "${1#RELAYS=}" >"$work/secrets/relays" ;;
     *) envs+=(-e "$1") ;;
     esac
     shift
@@ -200,7 +200,7 @@ alt.example.org/e/tok/s/ gw_1
 bad_host! x
 o.example.org a name longer than thirty-two letters
 cdn2.example.net bad#name'
-envs=(SUBSCRIPTION=false "CDN_HOSTS=scdn1.example.net,scdn2.example.net" "SECRET_RELAYS=${relay/origin=o.example.org/origin=o.example.org,alt.example.org/e/tok/s/}")
+envs=(SUBSCRIPTION=false "CDN_HOSTS=scdn1.example.net,scdn2.example.net" "RELAYS=${relay/origin=o.example.org/origin=o.example.org,alt.example.org/e/tok/s/}")
 out=$(cc "${envs[@]}" "CDN_NAMES=$names" -- --full phone)
 for t in 'scdn1\.example\.net server%20%C2%B7%20cdn%201' 'scdn2\.example\.net server%20%C2%B7%20edge%20a' 'cdn\.example\.net edge%20%C2%B7%20edge-b\.1' \
   'o\.example\.org edge%20%C2%B7%20cdn%202' 'alt\.example\.org edge%20%C2%B7%20gw_1'; do
@@ -225,7 +225,7 @@ b.example.net edge
 d.example.org edge
 s1.example.net edge
 s2.example.net edge'
-envs=(SUBSCRIPTION=false "CDN_HOSTS=s1.example.net,s2.example.net" "SECRET_RELAYS=$same" "CDN_NAMES=$names")
+envs=(SUBSCRIPTION=false "CDN_HOSTS=s1.example.net,s2.example.net" "RELAYS=$same" "CDN_NAMES=$names")
 want='a r9%20%C2%B7%20edge
 b r9%20%C2%B7%20edge%202
 c r9%20%C2%B7%20cdn%203
@@ -274,7 +274,7 @@ grep -qF 'relays: line 1: no field is named cdn_path=; ignored' "$work/err" || f
 [ "$out" = "$(cc SUBSCRIPTION=false "RELAYS=$relay" -- --full phone)" ] || fail "an unknown key= changed the output"
 
 echo "== --check: nothing on a clean list, each bad line by its number, nothing printed but that"
-out=$(cc "SECRET_RELAYS=relay/1 edge 0123456789abcdef 203.0.113.7 r.example.com ${pbk} ab12 ${enc} xhttp=aaaa1111bbbb2222 cdn=cdn.example.net cdnpath=cccc3333dddd4444 origin=o.example.org" \
+out=$(cc "RELAYS=relay/1 edge 0123456789abcdef 203.0.113.7 r.example.com ${pbk} ab12 ${enc} xhttp=aaaa1111bbbb2222 cdn=cdn.example.net cdnpath=cccc3333dddd4444 origin=o.example.org" \
   "POOLS=p1 phone 203.0.113.7" CDN_HOSTS=cdn1.example.net -- --check)
 [ -z "$out" ] && [ ! -s "$work/err" ] || fail "--check: output for clean lists: $(cat "$work/err")"
 out=$(cc "RELAYS=$relay
@@ -288,19 +288,18 @@ done
 grep -q '^warning: pools: line 1: ghost' "$work/err" || fail "--check: a pool member that names nothing is not a warning"
 grep -q '^relays: line 2: the cdn= field' "$work/err" || fail "--check: a dropped field is marked a warning"
 # What the lists health check lets through: a field a newer relay's line may
-# carry, a pool member that names nothing, the relays parameter in use.
+# carry, a pool member that names nothing.
 out=$(cc "RELAYS=$relay future=1" "POOLS=p1 phone ghost.example.net" -- --check)
-[ -s "$work/err" ] && ! grep -qv '^warning: ' "$work/err" || fail "--check: an unknown field, a stray pool member or the parameter in use is not a warning alone"
+[ -s "$work/err" ] && ! grep -qv '^warning: ' "$work/err" || fail "--check: an unknown field or a stray pool member is not a warning alone"
 
-echo "== a line of 0.18: refused by its number, and fails --check; a client named as a relay/1 line's relay and the parameter in use, warned of"
+echo "== a line of 0.18: refused by its number, and fails --check; a client named as a relay/1 line's relay, warned of"
 old="203.0.113.7 r.example.com ${pbk} ab12 ${enc} own-site aaaa1111bbbb2222 name=edge"
 out=$(cc "RELAYS=$old
 relay/1 Phone 0123456789abcdef 203.0.113.8 b.example.com ${pbk} ab12 ${enc}" -- --check)
 grep -q "^relays: line 1: not a relay/1 line, and lines of 0.18 aren't read any more" "$work/err" || fail "--check: a line of 0.18 not refused, or only warned of"
 grep -q "^warning: vless_clients: phone is named as a relay/1 line's relay" "$work/err" || fail "--check: a relay's old client not warned of"
-grep -q "^warning: relays: the parameter is read for this release only" "$work/err" || fail "--check: the relays parameter in use, not warned of"
-[ "$(grep -c . "$work/err")" = 3 ] || fail "--check, a line of 0.18: more than the refusal and two warnings: $(cat "$work/err")"
-out=$(cc SUBSCRIPTION=false "SECRET_RELAYS=$old" -- --full phone)
+[ "$(grep -c . "$work/err")" = 2 ] || fail "--check, a line of 0.18: more than the refusal and the warning: $(cat "$work/err")"
+out=$(cc SUBSCRIPTION=false "RELAYS=$old" -- --full phone)
 grep -q '^relays: line 1: not a relay/1 line' "$work/err" || fail "a line of 0.18 not refused without --check"
 [ "$out" = "$out_self" ] || fail "a line of 0.18 still gives links"
 
@@ -313,7 +312,7 @@ echo "== subscriptions on: the URL alone without --full, one per device"
 
 echo "== a relay/1 line: a link per transport through it, named by its name"
 v1="relay/1 r1 0123456789abcdef 203.0.113.30 r1.example.com ${pbk} ab12 ${enc} xhttp=aaaa1111bbbb2222 kcp=9447,dtls,aa hy2=8443 cdn=cdn-r.example.net cdnpath=cccc3333"
-a=$(cc SUBSCRIPTION=true "SECRET_RELAYS=$v1" -- --full phone)
+a=$(cc SUBSCRIPTION=true "RELAYS=$v1" -- --full phone)
 [ ! -s "$work/err" ] || fail "relay/1: said something: $(cat "$work/err")"
 printf '%s\n' "$a" | links | grep -q '@203\.0\.113\.30:443?.*#r1%20%C2%B7%20reality$' || fail "relay/1: no REALITY link named r1 · reality"
 [ "$(printf '%s\n' "$a" | links | grep -cE '#r1%20%C2%B7%20(xhttp|cdn|reality|hy2|kcp)$')" = 5 ] ||
@@ -321,7 +320,7 @@ printf '%s\n' "$a" | links | grep -q '@203\.0\.113\.30:443?.*#r1%20%C2%B7%20real
 
 echo "== relay_flags, by the relay's name: off= takes its paths, split keeps REALITY in the config, standby puts it last"
 v2="relay/1 r2 fedcba9876543210 203.0.113.31 r2.example.com ${pbk} ab12 ${enc}"
-a=$(cc SUBSCRIPTION=false "SECRET_RELAYS=$v1
+a=$(cc SUBSCRIPTION=false "RELAYS=$v1
 $v2" "RELAY_FLAGS=# flags
 r1 off=reality,mkcp split
 r2 standby" -- --full phone)
@@ -345,28 +344,24 @@ grep -q '^warning: relay_flags: line 1: no relay in relays is named ghost' "$wor
   grep -q '^relay_flags: line 2: the off= of r2 is not' "$work/err" ||
   fail "relay_flags: a name, word or off= that is wrong not said as it should be: $(cat "$work/err")"
 
-echo "== relay_flags via=: no link changes; a name of no relay, or its own, said; a malformed one fails; none at all said by --check"
-a=$(cc SUBSCRIPTION=false "SECRET_RELAYS=$v1
+echo "== relay_flags via=: no link changes; a name of no relay, or its own, said; a malformed one fails; none at all says nothing"
+a=$(cc SUBSCRIPTION=false "RELAYS=$v1
 $v2" -- --full phone)
-b=$(cc SUBSCRIPTION=false "SECRET_RELAYS=$v1
+b=$(cc SUBSCRIPTION=false "RELAYS=$v1
 $v2" "RELAY_FLAGS=r2 via=r1" -- --full phone)
 [ ! -s "$work/err" ] || fail "via=: said something: $(cat "$work/err")"
 [ "$a" = "$b" ] || fail "via=: the links or config changed"
-cc "SECRET_RELAYS=$v1
+cc "RELAYS=$v1
 $v2" "RELAY_FLAGS=r2 via=r1,r2,ghost
 r1 via=r2!" -- --check >/dev/null || true
 grep -q '^warning: relay_flags: line 1: r2 goes via itself; ignored' "$work/err" &&
   grep -q '^warning: relay_flags: line 1: r2 goes via ghost, but no relay in relays is named ghost' "$work/err" &&
   grep -q '^relay_flags: line 2: the via= of r1 is not <relay>\[,<relay>\]; ignored' "$work/err" &&
-  ! grep -q 'r1, but\|no via=' "$work/err" ||
+  ! grep -q 'r1, but' "$work/err" ||
   fail "via=: a name of no relay, its own, or a malformed via= not said as it should be: $(cat "$work/err")"
-cc "SECRET_RELAYS=$v1
+cc "RELAYS=$v1
 $v2" -- --check >/dev/null
-grep -q '^warning: relay_flags: no via=, so no relay.s list holds another relay' "$work/err" ||
-  fail "via=: two relays and no via= not said by --check: $(cat "$work/err")"
-cc "SECRET_RELAYS=$v1
-$v2" -- --full phone >/dev/null
-! grep -q 'no via=' "$work/err" || fail "via=: no via= said outside --check"
+[ ! -s "$work/err" ] || fail "via=: two relays and no via= said something: $(cat "$work/err")"
 
 echo "== every path of a relay off in relay_flags (burnt, or a spare held back): no link, and no subscription URL through it"
 dark="r1 off=reality,xhttp,mkcp,hysteria2,cdn:cdn-r.example.net"
@@ -394,9 +389,10 @@ for w in '1: its nonce is malformed' '2: its name is malformed' '3: its site is 
   grep -q "^relays: line $w" "$work/err" || fail "malformed relay/1: line ${w%%:*} not said, or said as a warning"
 done
 printf '0593b52c-b345-41cb-96b8-134724f6ca65 relay-r2\n' >"$work/secrets/vless_clients.alt"
+printf '%s\n' "$v2" >"$work/secrets/relays"
 docker run --rm -v "$work/secrets:/run/secrets:ro" -v "$work/secrets/vless_clients.alt:/run/secrets/vless_clients:ro" \
   -v "$work/xray:/opt/xray:ro" -v "$root/bundles/server/tasks:/task:ro" -e DOMAIN=s.example.com -e HTTPS_PORT=443 \
-  -e "RELAYS=$v2" "$caddy" sh /task/client-config.sh --check 2>&1 | grep -q '^relays: line 1: a device in vless_clients is named relay-r2' ||
+  "$caddy" sh /task/client-config.sh --check 2>&1 | grep -q '^relays: line 1: a device in vless_clients is named relay-r2' ||
   fail "a relay/1 line whose client name a device has: not said"
 
 echo "== name: the server's own links named by it, numbered with several servers; a bad one refused"
@@ -433,10 +429,10 @@ n=0
 while read -r seed name nonce id; do
   n=$((n + 1))
   printf '%s' "$seed" >"$work/secrets/relay_seed"
+  printf '# a comment\nrelay/1 %s %s 203.0.113.30 r1.example.com %s ab12 %s\n' "$name" "$nonce" "$pbk" "$enc" >"$work/secrets/relays"
   line=$(docker run --rm -v "$work/secrets:/run/secrets:ro" -v "$work/xray:/opt/xray:ro" -v "$root/bundles/server/tasks:/task:ro" \
     -e DOMAIN=s.example.com -e HTTPS_PORT=443 -e NAME=s1 -e "SERVERS=self, s2.example.com" -e XHTTP_REALITY_PORT=8443 \
-    -e "RELAYS=# a comment
-relay/1 ${name} ${nonce} 203.0.113.30 r1.example.com ${pbk} ab12 ${enc}" "$caddy" sh /task/relay-config.sh "$name" 2>"$work/err") ||
+    "$caddy" sh /task/relay-config.sh "$name" 2>"$work/err") ||
     fail "relay-config, vector $n: failed: $(cat "$work/err")"
   set -- $line
   [ "$#" = 9 ] && [ "$1 $2 $3 $4 $6" = "server/1 s1 s.example.com,s2.example.com 443 ab12" ] && [ "$8" = "$id" ] &&
@@ -444,13 +440,14 @@ relay/1 ${name} ${nonce} 203.0.113.30 r1.example.com ${pbk} ab12 ${enc}" "$caddy
     fail "relay-config, vector $n: not server/1 s1 <hosts> 443 <pbk> ab12 <enc> $id xr=8443,<path>: $line"
 done < <(jq -r '.vectors[] | "\(.seed) \(.name) \(.nonce) \(.id)"' .github/tests/relay-id.json)
 [ "$n" -ge 6 ] || fail "relay-config: fewer than 6 vectors read"
+printf '%s\n' "$v2" >"$work/secrets/relays"
 docker run --rm -v "$work/secrets:/run/secrets:ro" -v "$work/xray:/opt/xray:ro" -v "$root/bundles/server/tasks:/task:ro" \
-  -e DOMAIN=s.example.com -e HTTPS_PORT=443 -e NAME=s1 -e "RELAYS=$v2" "$caddy" sh /task/relay-config.sh phone >"$work/out" 2>"$work/err" &&
+  -e DOMAIN=s.example.com -e HTTPS_PORT=443 -e NAME=s1 "$caddy" sh /task/relay-config.sh phone >"$work/out" 2>"$work/err" &&
   fail "relay-config: a name with no relay/1 line, and not refused"
 [ ! -s "$work/out" ] && grep -qF "no relay/1 line in relays names 'phone': on the relay, sudo morzer task run relay-entry --output" "$work/err" ||
   fail "relay-config: a name with no relay/1 line, refused unsaid or with output"
 docker run --rm -v "$work/secrets:/run/secrets:ro" -v "$work/xray:/opt/xray:ro" -v "$root/bundles/server/tasks:/task:ro" \
-  -e DOMAIN=s.example.com -e HTTPS_PORT=443 -e "RELAYS=$v2" "$caddy" sh /task/relay-config.sh r2 >/dev/null 2>"$work/err" &&
+  -e DOMAIN=s.example.com -e HTTPS_PORT=443 "$caddy" sh /task/relay-config.sh r2 >/dev/null 2>"$work/err" &&
   fail "relay-config: no name, and not refused"
 grep -qF 'this server group has no name' "$work/err" || fail "relay-config: no name, refused unsaid"
 
@@ -495,15 +492,6 @@ printf '%s\n' "$out" | config | jq -e --arg r "$rid" --arg p "$phone" '[.outboun
   and ([.outbounds[] | select(.protocol == "vless" and (.tag | test("relay") | not)) | .settings.id] | unique) == [$p]' >/dev/null ||
   fail "ids at relays: the relay's outbounds do not log in by the device's id there alone, or the servers' by its own"
 
-echo "== relays: the secret while the parameter holds no line; the parameter, warned of, while it does"
-rs="relay/1 rs 0123456789abcdef 203.0.113.50 rs.example.com ${pbk} ab12 ${enc}"
-out=$(cc SUBSCRIPTION=false NAME=s1 "SECRET_RELAYS=$rs" "RELAYS=# a comment" -- --full phone)
-grep -q '#rs%20%C2%B7%20reality$' <<<"$out" || fail "relays: the secret's relay gives no link while the parameter holds no line"
-! grep -qF 'the parameter is read' "$work/err" || fail "relays: the parameter warned of while it holds no line"
-out=$(cc SUBSCRIPTION=false NAME=s1 "SECRET_RELAYS=$rs" "RELAYS=$relay" -- --full phone)
-! grep -q '#rs%20' <<<"$out" || fail "relays: the secret read while the parameter holds a line"
-grep -qF 'the parameter is read for this release only' "$work/err" || fail "relays: the parameter in use, and not warned of"
-
 echo "== Hysteria2: each device's password derived from its id, under hysteria2_key or a relay's key, as the image derives it"
 vec=$(docker run --rm -v "$work/secrets:/run/secrets:ro" -v "$root/bundles/server/tasks:/task:ro" -e DOMAIN=s.example.com -e HTTPS_PORT=443 \
   "$caddy" sh -c '. /task/common.sh; hy2_auth 3F2C1F0E-8A4B-4C1D-9E2F-0A1B2C3D4E5F; hy2_auth 3f2c1f0e-8a4b-4c1d-9e2f-0a1b2c3d4e5f 45d970499027a062c939533ab9e97f374fbbcf1f879add829a1483a121ea2ad5')
@@ -517,7 +505,7 @@ printf %s "$rk" >"$work/rk" && chmod 644 "$work/rk"
 rpw=$(docker run --rm -v "$work/rk:/rk:ro" -v "$work/xray:/opt/xray:ro" "$caddy" /opt/xray/xray-entrypoint hysteria2-auth /rk "$rid")
 hy2_relays="relay/1 keyed 0123456789abcdef 203.0.113.40 keyed.example.com ${pbk} ab12 ${enc} xhttp=0a0b hy2=8443,${rk}
 relay/1 old 0123456789abcdef 203.0.113.41 old.example.com ${pbk} ab12 ${enc} xhttp=0c0d hy2=8444"
-out=$(cc SUBSCRIPTION=false HYSTERIA2_PORT=443 "SECRET_RELAYS=$hy2_relays" -- --full phone)
+out=$(cc SUBSCRIPTION=false HYSTERIA2_PORT=443 "RELAYS=$hy2_relays" -- --full phone)
 hy2=$(printf '%s\n' "$out" | links | grep '^hysteria2://')
 grep -q "^hysteria2://${pw}@s\.example\.com:443/?sni=s\.example\.com#" <<<"$hy2" || fail "hysteria2: the server's link does not log in with the device's password"
 grep -q "^hysteria2://${rpw}@203\.0\.113\.40:8443/?sni=keyed\.example\.com#" <<<"$hy2" || fail "hysteria2: a relay's link does not log in with the password under its key"
@@ -536,7 +524,7 @@ own="relay/1 own 0123456789abcdef 203.0.113.40 own.example.com ${pbk} ab12 ${enc
 relay/1 site 0123456789abcdef 203.0.113.41 site.example.com ${pbk} ab12 ${enc} xhttp=0c0d hy2=8444,${rk}
 relay/1 bad 0123456789abcdef 203.0.113.42 bad.example.com ${pbk} ab12 ${enc} xhttp=0e0f hy2=8445,ABCD
 relay/1 more 0123456789abcdef 203.0.113.43 more.example.com ${pbk} ab12 ${enc} xhttp=1a1b hy2=8446,${rk},${rp},${rp}"
-out=$(cc SUBSCRIPTION=false HYSTERIA2_PORT=443 HYSTERIA2_CERT=own "SERVERS=self,s2.example.com,192.0.2.7" "SECRET_RELAYS=$own" -- --full phone)
+out=$(cc SUBSCRIPTION=false HYSTERIA2_PORT=443 HYSTERIA2_CERT=own "SERVERS=self,s2.example.com,192.0.2.7" "RELAYS=$own" -- --full phone)
 hy2=$(printf '%s\n' "$out" | links | grep '^hysteria2://')
 grep -q "@s\.example\.com:443/?sni=s\.example\.com&pinSHA256=${p1}#" <<<"$hy2" || fail "own: this server's link does not pin its certificate"
 grep -q "@s2\.example\.com:443/?sni=s2\.example\.com&pinSHA256=${p2}#" <<<"$hy2" || fail "own: another server's link does not pin its own certificate"
@@ -722,7 +710,7 @@ r2 standby" -- --full
 gold "--relay r1, the URLs" SUBSCRIPTION=true NAME=s1 "RELAYS=$v1
 $v2" -- --relay r1
 gold "hysteria2_cert=own, several servers and relays' pins" SUBSCRIPTION=true HYSTERIA2_PORT=443 HYSTERIA2_CERT=own \
-  "SERVERS=self,s2.example.com,192.0.2.7" "SECRET_RELAYS=$own" -- --full phone
+  "SERVERS=self,s2.example.com,192.0.2.7" "RELAYS=$own" -- --full phone
 golden=.github/tests/client-config.golden
 if [ "${UPDATE_GOLDEN:-}" = 1 ]; then
   cp "$work/golden" "$golden"

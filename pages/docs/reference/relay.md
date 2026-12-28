@@ -89,7 +89,6 @@ Set them in `installation.profile`, comma-separated. Any combine.
 | `device-traffic` | bytes per device, by [pseudonym](../guides/relay-groups.md#pseudonyms), in the facts, for the [manager](../get-started/devices.md#leaked-links); servers see the relay as one client |
 | `device-addresses` | addresses per device, counts only, in the facts ([Devices at several addresses](../operate/relay.md#devices-at-several-addresses)) |
 | `shaper` | a [cap](../operate/monitoring.md#cap-what-one-device-can-take) at `shaper_rate` on everything the relay sends, shared flow by flow |
-| `own-site` | deprecated, does nothing; keep it while you may [roll back to 0.28](../operate/relay.md#roll-back-to-028) |
 
 After turning on `mkcp` or `hysteria2`, open the UDP port in the provider's
 firewall. Then replace the relay's line on the servers. Under

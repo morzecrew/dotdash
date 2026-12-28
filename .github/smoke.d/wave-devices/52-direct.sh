@@ -13,10 +13,14 @@
 . /rig/smoke-lib.sh
 set -euo pipefail
 
+# The relays secret by a document, as a manager's comes: applied, checked for
+# health and rolled back as one operation, where secret set only restarts.
+set_relays() { jq -Rs '{secrets: {relays: .}}' | sudo morzer config apply; }
+
 domain=$(sudo docker exec "$(service_container caddy)" printenv DOMAIN)
 restore() {
   sudo morzer config set direct=true >/dev/null 2>&1 || true
-  sudo morzer config unset relays >/dev/null 2>&1 || true
+  set_relays <<<"# none" >/dev/null 2>&1 || true
   sudo morzer config set cdn_hosts=none subscription=false >/dev/null 2>&1 || true
 }
 trap restore EXIT
@@ -28,7 +32,7 @@ names_server() { grep -qF "${domain}" <<<"$1"; }
 printf '%s\n' \
   "relay/1 o 0123456789abcdef relay-o.test site-o.test pbkO000000000000000000000000000000000000000 0011223344556677 mlkem768x25519plus.native.0rtt.o xhttp=00112233445566778899aabbccddeeff" \
   "relay/1 p fedcba9876543210 relay-p.test site-p.test pbkP000000000000000000000000000000000000000 8899aabbccddeeff mlkem768x25519plus.native.0rtt.p" |
-  sudo morzer config set --set-file relays=- >/dev/null || die "could not set relays"
+  set_relays >/dev/null || die "could not set relays"
 sudo morzer config set cdn_hosts=cdn-d.test subscription=true >/dev/null || die "could not set cdn_hosts and subscription"
 sudo morzer config set direct=false >/dev/null || die "could not set direct=false"
 
@@ -58,7 +62,7 @@ done
 ! base64 -d <<<"${got}" | grep -qF "${domain}" || die "the subscription file names the server's domain"
 echo "${0##*/}: the subscription the relay carries holds the same links"
 
-sudo morzer config unset relays >/dev/null || die "could not unset relays"
+set_relays <<<"# none" >/dev/null || die "could not unset relays"
 sudo morzer config set cdn_hosts=none >/dev/null || die "could not unset cdn_hosts"
 err=$(config --full 2>&1 >/dev/null)
 grep -qF ': no links: direct=false keeps the servers out' <<<"${err}" ||

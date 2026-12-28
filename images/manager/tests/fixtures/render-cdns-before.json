@@ -6,7 +6,6 @@
    "name": "a",
    "pools": "p laptop c.example.net u.example.net s.example.net",
    "relay_flags": "r1 off=cdn:c.example.net,cdn:u.example.net,mkcp",
-   "relays": "relay/1 r1 0123456789abcdef 203.0.113.5 r1.example.net P S E xhttp=x cdn=c.example.net,u.example.net,shared.example.net cdnpath=cp1 origin=o.example.net/e/tok/s/\nrelay/1 r2 fedcba9876543210 198.51.100.9 r2.example.net P S E cdn=w.example.net,shared.example.net cdnpath=cp2",
    "servers": "self",
    "subscription": "true"
   },

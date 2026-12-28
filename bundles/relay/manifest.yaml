@@ -20,12 +20,6 @@ runtimes:
     files:
       - compose/compose.yaml
     profiles:
-      # Deprecated: accepted, does nothing, to be removed. Every relay has had
-      # its own site since 0.29 (compose/compose.yaml), and a relay whose
-      # installation.profile still names own-site updates and goes back to
-      # 0.28 as it is. morzer refuses an unknown profile and one that lists
-      # no file, and adds a file already in files once, so it names the base.
-      own-site: [compose/compose.yaml]
       # VLESS over mKCP on kcp_port, as the server's mkcp profile: UDP, its
       # packets encrypted under kcp_seed and dressed in kcp_header.
       mkcp: [compose/mkcp.yaml]
@@ -51,8 +45,8 @@ runtimes:
       # server's shaper profile.
       shaper: [compose/shaper.yaml]
     # Any together: installation.profile=mkcp,hysteria2,http-origin runs all
-    # three beside REALITY and XHTTP; own-site, deprecated, adds nothing.
-    combinable: [own-site, mkcp, hysteria2, http-origin, metrics, device-traffic, device-addresses, shaper]
+    # three beside REALITY and XHTTP.
+    combinable: [mkcp, hysteria2, http-origin, metrics, device-traffic, device-addresses, shaper]
     options:
       project: dotdash-relay
 
@@ -79,23 +73,13 @@ compatibility:
   # The manager this bundle is verified and rehearsed with, and the first that
   # reads published.refresh_every.
   min_manager_version: "0.24.0"
-  # 0.19.0 dropped values the releases before it require (dotdash_servers,
-  # dotdash_public_key, vless_clients and dotdash_id among them), so going
-  # back past it is a restore of the pre-update backup, which upgrade_from
-  # keeps out of reach: from 0.19.0 on, going back loses nothing, and an
-  # unattended update may install this release. 0.29.0 dropped the borrowed
-  # site (site) and keeps own-site as a profile that adds nothing, so a relay
-  # updated with own-site in its profile, as every relay with a site of its
-  # own had, goes back to 0.28 as it was, and drops nothing it needs there.
-  # One whose profile doesn't name own-site (dropped since, or a relay that
-  # came off a borrowed site with this update) would come back on 0.28 with
-  # no Caddy and no site, which 0.28's render refuses, so the rollback fails
-  # and leaves it on this release: own-site back in its profile opens the
-  # way (the release notes). A relay with no domain this release refuses
-  # before it changes anything, so it stays on 0.28.
+  # Going back to 0.29.0 or a later release loses nothing, so an unattended
+  # update may install this one. 0.28 needs the own-site profile, which this
+  # release doesn't declare, so upgrade_from keeps it out of reach: such a
+  # relay goes to a release from 0.29 to 0.43 first, and drops own-site there.
   rollback_safe: true
-  # -0: a prerelease of 0.19.0 or later too, as CI's smoke-update installs from :main.
-  upgrade_from: ">=0.19.0-0"
+  # -0: a prerelease of 0.29.0 or later too, as CI's smoke-update installs from :main.
+  upgrade_from: ">=0.29.0-0"
   # No database, which an unattended update needs declared.
   database: none
 

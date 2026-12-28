@@ -12,8 +12,12 @@
 . /rig/smoke-lib.sh
 set -euo pipefail
 
+# The relays secret by a document, as a manager's comes: applied, checked for
+# health and rolled back as one operation, where secret set only restarts.
+set_relays() { jq -Rs '{secrets: {relays: .}}' | sudo morzer config apply; }
+
 restore() {
-  sudo morzer config unset relays >/dev/null 2>&1 || true
+  set_relays <<<"# none" >/dev/null 2>&1 || true
   sudo morzer config unset relay_flags >/dev/null 2>&1 || true
   sudo morzer config unset pools >/dev/null 2>&1 || true
   printf 'none\n' | sudo morzer config set --set-file cdn_extra=- >/dev/null 2>&1 || true
@@ -21,14 +25,14 @@ restore() {
 trap restore EXIT
 
 good="relay/1 b fedcba9876543210 198.51.100.7 site-b.test pbkB000000000000000000000000000000000000000 8899aabbccddeeff mlkem768x25519plus.native.0rtt.b"
-printf '%s\n' "${good}" | sudo morzer config set --set-file relays=- >/dev/null || die "could not set a good relays line"
+printf '%s\n' "${good}" | set_relays >/dev/null || die "could not set a good relays line"
 links() { sudo morzer task run client-config --output -- --full | grep -cE '^vless://[^@]*@198\.51\.100\.[78]:443\?.*&security=reality&' || true; }
 before=$(links)
 [ "${before}" -gt 0 ] || die "no REALITY link through the good relay"
 
-refused() { # <parameter> <reason> <value>: setting it fails, saying the reason, and the good relay's links stay
+refused() { # <relays or a parameter> <reason> <value>: setting it fails, saying the reason, and the good relay's links stay
   local err
-  if err=$(printf '%s\n' "$3" | sudo morzer config set --set-file "$1=-" 2>&1 >/dev/null); then
+  if err=$(printf '%s\n' "$3" | if [ "$1" = relays ]; then set_relays; else sudo morzer config set --set-file "$1=-"; fi 2>&1 >/dev/null); then
     die "$1: a bad line was applied"
   fi
   grep -qF "$2" <<<"${err}" || die "$1: refused, but without the reason ($2): $(tail -n 3 <<<"${err}")"
@@ -43,7 +47,7 @@ refused cdn_extra "cdn_extra: line 1: Xray refuses the extra for cdn.test" 'cdn.
 # Warnings alone apply, and the relays carry on.
 printf '%s\n' "${good} future=1" \
   "relay/1 c 0123456789abcdef 198.51.100.8 site-c.test pbkC000000000000000000000000000000000000000 0123456789abcdef mlkem768x25519plus.native.0rtt.c" |
-  sudo morzer config set --set-file relays=- >/dev/null || die "a field this release doesn't know failed the apply"
+  set_relays >/dev/null || die "a field this release doesn't know failed the apply"
 printf '%s\n' "ghost standby" | sudo morzer config set --set-file relay_flags=- >/dev/null ||
   die "a relay_flags line that names no relay failed the apply"
 printf '%s\n' "a 198.51.100.7 nothing.test" | sudo morzer config set --set-file pools=- >/dev/null ||

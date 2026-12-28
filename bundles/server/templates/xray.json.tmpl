@@ -6,11 +6,12 @@ with the server key derived from that seed, and {"$vlessClients": "<path>"}
 with the client list in that file, before starting Xray (platform-images#125,
 #130). No secret value is ever in this file.
 
-The REALITY inbounds also let the relays in (the relays parameter's relay/1
-lines): $vlessClients's object form yields vless_clients's clients, then one
-per relay, its id derived from relay_seed and the relay's name and nonce, its
-name relay-<name> (platform-images#202). So no relay has a line in
-vless_clients, and deleting its line in relays revokes it. Relays come in on
+The REALITY inbounds also let the relays in (the relays secret's relay/1
+lines, a malformed one of which the image refuses by its number, so Xray does
+not start on one): $vlessClients's object form yields vless_clients's
+clients, then one per relay, its id derived from relay_seed and the relay's
+name and nonce, its name relay-<name> (platform-images#202). So no relay has
+a line in vless_clients, and deleting its line in relays revokes it. Relays come in on
 REALITY alone, raw or under XHTTP, as their server/1 line has them.
 
 REALITY owns the public TLS port. A client holding the key gets Xray; anything
@@ -122,28 +123,7 @@ with acme-dns the wildcard over the domain's parent (caddy.env.tmpl). */ -}}
 {{- if and (eq .Parameters.cert_issuer "acme-dns") (gt (len $labels) 2) }}{{ $cert = printf "wildcard_.%s" (join (slice $labels 1) ".") }}{{ end -}}
 {{- if and $hy2 $kcp (eq .Parameters.hysteria2_port .Parameters.kcp_port) }}{{ required "hysteria2_port must differ from kcp_port" "" }}{{ end -}}
 {{- $kcpOpen := and $kcp (eq .Parameters.kcp_open "quic") -}}
-{{- /* The relay/1 lines: the relays secret's file, which the image reads,
-checking every field and refusing a malformed line by its number, so Xray does
-not start on one. While the relays parameter, deprecated, holds a line (one
-neither blank nor a comment), its relay/1 lines instead, for this one release,
-as JSON strings, each line's fields joined by one space; client-config
-refuses any other line, such as one of 0.18. A backslash would end a string
-early; no field holds one. */ -}}
-{{- $relayLines := "" -}}
-{{- $relayParam := false -}}
-{{- range lines .Parameters.relays -}}
-{{- $l := trim . -}}
-{{- if and $l (ne (slice $l 0 1) "#") }}{{ $relayParam = true }}{{ end -}}
-{{- $f := split " " (replace . "\t" " ") -}}
-{{- if $f }}{{ if eq (index $f 0) "relay/1" -}}
-{{- if contains . "\\" }}{{ required "relays: a relay/1 line holds a backslash" "" }}{{ end -}}
-{{- if $relayLines }}{{ $relayLines = printf "%s, " $relayLines }}{{ end -}}
-{{- $relayLines = printf "%s%s" $relayLines (quote (join $f " ")) -}}
-{{- end }}{{ end -}}
-{{- end -}}
-{{- $relays := `"/run/secrets/relays"` -}}
-{{- if $relayParam }}{{ $relays = printf "[%s]" $relayLines }}{{ end -}}
-{{- $clients := printf `{"$vlessClients": {"devices": "/run/secrets/vless_clients", "relays": %s, "seed": "/run/secrets/relay_seed"}}` $relays -}}
+{{- $clients := `{"$vlessClients": {"devices": "/run/secrets/vless_clients", "relays": "/run/secrets/relays", "seed": "/run/secrets/relay_seed"}}` -}}
 {{- $xdns := .Parameters.xdns_domain -}}
 {{- if not (contains $xdns ".") }}{{ $xdns = printf "%s.%s" $xdns $domain }}{{ end -}}
 {

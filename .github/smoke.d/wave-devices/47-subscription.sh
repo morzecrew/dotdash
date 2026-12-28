@@ -18,6 +18,10 @@
 . /rig/smoke-lib.sh
 set -euo pipefail
 
+# The relays secret by a document, as a manager's comes: applied, checked for
+# health and rolled back as one operation, where secret set only restarts.
+set_relays() { jq -Rs '{secrets: {relays: .}}' | sudo morzer config apply; }
+
 domain=$(sudo docker exec "$(service_container caddy)" printenv DOMAIN)
 fetch() { # <url> [curl options...]: the body, or nothing for anything but 200
   curl -fsS --max-time 10 --retry 5 --retry-delay 1 --retry-all-errors --cacert /rig/clients/root.pem \
@@ -41,7 +45,7 @@ health() { # the subscription service's health
   sudo docker inspect -f '{{.State.Health.Status}}' "$(service_container subscription)" 2>/dev/null || true
 }
 restore() {
-  sudo morzer config unset relays >/dev/null 2>&1 || true
+  set_relays <<<"# none" >/dev/null 2>&1 || true
   [ -z "${lines:-}" ] || printf '%s\n' "${lines}" | sudo morzer secret set upstreams >/dev/null 2>&1 || true
   [ -z "${before:-}" ] || printf '%s\n' "${before}" | sudo morzer secret set vless_clients >/dev/null 2>&1 || true
   sudo morzer config unset subscription >/dev/null 2>&1 || true
@@ -302,13 +306,13 @@ echo "${0##*/}: the decoy holds what cdn-check knows it by"
 # restricted network: client-config adds that URL, the same token, under the
 # server's; a relay on a borrowed site, without xhttp=, gets none.
 printf '%s\n%s\n' "relay/1 a 0123456789abcdef relay-a.test site-a.test pbkA000000000000000000000000000000000000000 0011223344556677 mlkem768x25519plus.native.0rtt.a" \
-  "relay/1 b fedcba9876543210 198.51.100.7 relay-b.test pbkB000000000000000000000000000000000000000 8899aabbccddeeff mlkem768x25519plus.native.0rtt.b xhttp=00112233445566778899aabbccddeeff" | sudo morzer config set --set-file relays=- >/dev/null
+  "relay/1 b fedcba9876543210 198.51.100.7 relay-b.test pbkB000000000000000000000000000000000000000 8899aabbccddeeff mlkem768x25519plus.native.0rtt.b xhttp=00112233445566778899aabbccddeeff" | set_relays >/dev/null
 text=$(sudo morzer task run client-config --output)
 [ "$(grep -m1 '^https://' <<<"${text}")" = "${url}" ] || die "the server's URL is no longer the first a device gets"
 grep -qx "through the relay relay-b.test: https://relay-b.test/${url##*/}" <<<"${text}" ||
   die "client-config prints no URL through the own-site relay"
 ! grep -q 'site-a.test' <<<"${text}" || die "a relay on a borrowed site got a subscription URL"
-sudo morzer config unset relays >/dev/null
+set_relays <<<"# none" >/dev/null
 echo "${0##*/}: an own-site relay adds the same subscription through it; a borrowed site, none"
 
 guess="https://${domain}/$(random | cut -c1-32)"

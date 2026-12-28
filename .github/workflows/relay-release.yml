@@ -47,12 +47,11 @@ jobs:
       smoke-hooks: .github/relay-smoke.d
       components: ""
       probe-paths: ""
-      # As _bundle.yml's: own-site for smoke-update's install of the release
-      # before, which needs it, and the dotdash_* placeholders for one from
+      # As _bundle.yml's: the dotdash_* placeholders are for a release from
       # before the gateway, whose secrets the pre-apply hook sets.
       operator-secrets: ""
       init-args: >-
-        --domain relay.test --set cert_issuer=internal --profile own-site
+        --domain relay.test --set cert_issuer=internal
         --set name=r1 --set gateway_interval=5 --set dotdash_servers=www.gstatic.com
         --set dotdash_address=rig.invalid --set dotdash_public_key=set-by-the-rig
       release-pubkey: ${{ vars.MINISIGN_RELEASE_PUBKEY }}
