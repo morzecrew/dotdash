@@ -1,14 +1,7 @@
 /* dotdash manager UI v2 · kit.css
    Ported from the v2 canvases' kit, imported by src/app/styles.css in its own layer, `kit`, over @morze/ui's. Sections
-   1 to 23 are the canvases' kit as drawn, but for § 2's element resets; 24 on are the manager's own.
-
-   One stylesheet for every v2 canvas. Paste it VERBATIM inside the artboard's helmet style, before page CSS.
-   It holds no angle brackets and no ampersands, so it is safe inside a .dc.html style element.
-
-   Include in an artboard:
-     helmet: the Google Fonts link (Golos Text 400/500/600, JetBrains Mono 400/500), then a style element
-             holding this file, then your page-only rules.
-     root:   class="k theme-b" (the recommended theme) or "k theme-a". Everything below hangs off .k.
+   1 to 22 are the canvases' kit as drawn, less what no page uses; 24 on are the manager's own.
+   Everything hangs off .k: the root's class is "k theme-b".
 
    Conventions
      k-block, k-block__part, k-block--variant (BEM, like @morze/ui's mz-*). State: is-active, is-hover,
@@ -17,10 +10,9 @@
      Kit-only tokens are --k-*. Spacing is an 8 px grid with 4 px half-steps inside components.
      Colour is for exceptions: ok is plain text. warn, bad, unknown, info get colour plus a word.
      One container level: a card holds rows and dividers, never another card.
-     Icons: Lucide, inline svg class="k-icon" viewBox="0 0 24 24". Ready snippets in ui-v2/icons.html. */
+     Icons: Lucide, inline svg class="k-icon" viewBox="0 0 24 24". */
 
 /* ---------- 1 · Themes ---------- */
-.theme-a,
 .theme-b {
     --mz-primary: #a87cf8;
     --mz-primary-text: #b996f9;
@@ -45,29 +37,7 @@
     --k-font: 'Golos Text', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
     --k-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 }
-/* A · the @morze/ui dark tokens, refined: borders a step lighter, three clean text levels. */
-.theme-a {
-    --mz-bg: #100e1a;
-    --mz-bg-2: #131220;
-    --mz-surface: #171624;
-    --mz-surface-2: #1c1b2a;
-    --mz-elevated: #211f32;
-    --mz-border: rgba(238, 229, 254, 0.12);
-    --mz-border-strong: rgba(238, 229, 254, 0.2);
-    --k-divider: rgba(238, 229, 254, 0.07);
-    --mz-text: #ece9f2;
-    --mz-text-dim: #a6a0b1;
-    --mz-text-muted: #8e8897;
-    --k-text-disabled: #6f6a7a;
-    --k-hover: rgba(238, 229, 254, 0.05);
-    --k-press: rgba(238, 229, 254, 0.085);
-    --k-well: #131220;
-    --k-raised: #38364d;
-    --k-spark: #8f7bc0;
-    --k-shadow: 0 16px 48px -16px rgba(3, 3, 10, 0.85), 0 2px 6px rgba(3, 3, 10, 0.45);
-    --k-scrim: rgba(6, 5, 12, 0.62);
-}
-/* B · graphite: neutral grounds and borders, violet only as the accent. Recommended. */
+/* Graphite: neutral grounds and borders, violet only as the accent. */
 .theme-b {
     --mz-bg: #0c0c0f;
     --mz-bg-2: #101013;
@@ -121,44 +91,11 @@
 }
 
 /* ---------- 3 · Type scale ---------- */
-.k-t-page {
-    font-size: 22px;
-    line-height: 28px;
-    font-weight: 600;
-    letter-spacing: -0.01em;
-}
-.k-t-section {
-    font-size: 15px;
-    line-height: 20px;
-    font-weight: 600;
-}
-.k-t-sub {
-    font-size: 13px;
-    line-height: 18px;
-    font-weight: 600;
-}
-.k-t-body {
-    font-size: 14px;
-    line-height: 20px;
-    font-weight: 400;
-}
-.k-t-label {
-    font-size: 13px;
-    line-height: 18px;
-    font-weight: 500;
-    color: var(--mz-text-dim);
-}
 .k-t-meta {
     font-size: 12px;
     line-height: 16px;
     font-weight: 400;
     color: var(--mz-text-muted);
-}
-.k-t-kpi {
-    font-size: 20px;
-    line-height: 24px;
-    font-weight: 600;
-    letter-spacing: -0.005em;
 }
 .k-t-figure {
     font-size: 14px;
@@ -184,17 +121,11 @@
     font-size: 13px;
     font-weight: 500;
 }
-.k-text {
-    color: var(--mz-text);
-}
 .k-dim {
     color: var(--mz-text-dim);
 }
 .k-muted {
     color: var(--mz-text-muted);
-}
-.k-disabled {
-    color: var(--k-text-disabled);
 }
 .k-strong {
     font-weight: 500;
@@ -228,10 +159,6 @@
     width: 14px;
     height: 14px;
     vertical-align: -2px;
-}
-.k-icon--lg {
-    width: 20px;
-    height: 20px;
 }
 
 /* ---------- 5 · App shell: AppShell, Sidebar, TopBar ---------- */
@@ -366,24 +293,6 @@
 .k-crumbs [aria-current] {
     color: var(--mz-text);
     font-weight: 500;
-}
-.k-search {
-    margin-left: auto;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    height: 32px;
-    width: 240px;
-    max-width: 100%;
-    padding: 0 8px 0 10px;
-    border: 1px solid var(--mz-border);
-    border-radius: 8px;
-    background: var(--k-well);
-    color: var(--mz-text-muted);
-    font-size: 13px;
-}
-.k-search .k-kbd {
-    margin-left: auto;
 }
 .k-kbd {
     display: inline-flex;
@@ -748,12 +657,6 @@
     min-width: 0;
     line-height: 20px;
 }
-.k-kv__defaults {
-    grid-column: 1 / -1;
-    font-size: 12px;
-    line-height: 16px;
-    color: var(--mz-text-muted);
-}
 
 /* ---------- 11 · Status text, dots, tags, chips ---------- */
 .k-status {
@@ -871,20 +774,6 @@
 .k-chip__x:hover {
     background: var(--k-press);
     color: var(--mz-text);
-}
-.k-needs-api {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    height: 20px;
-    padding: 0 6px;
-    border-radius: 4px;
-    border: 1px dashed rgba(56, 189, 248, 0.5);
-    color: var(--mz-info-text);
-    font-family: var(--k-mono);
-    font-size: 11px;
-    font-weight: 500;
-    white-space: nowrap;
 }
 
 /* ---------- 12 · Sparkline ---------- */
@@ -1087,15 +976,6 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-}
-.k-legend__line {
-    width: 16px;
-    height: 2px;
-    border-radius: 1px;
-    background: currentColor;
-}
-.k-legend__line--dash {
-    background: repeating-linear-gradient(90deg, currentColor 0 4px, transparent 4px 7px);
 }
 /* Legend: a problem's count in 600; violet for the one accent a healthy view may show */
 .k-legend b {
@@ -1354,29 +1234,6 @@
 .k-btn--link[disabled] {
     border-color: transparent;
 }
-.k-split {
-    display: inline-flex;
-}
-.k-split > .k-btn:first-child {
-    border-top-right-radius: 0;
-    border-bottom-right-radius: 0;
-}
-.k-split > .k-btn + .k-btn {
-    width: 28px;
-    padding: 0;
-    margin-left: 1px;
-    border-top-left-radius: 0;
-    border-bottom-left-radius: 0;
-}
-.k-split > .k-btn--secondary + .k-btn--secondary {
-    margin-left: -1px;
-}
-.k-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-}
 
 /* ---------- 17 · Menu, tooltip ---------- */
 .k-menu {
@@ -1464,14 +1321,6 @@
 }
 
 /* ---------- 18 · Dialog, scrim, toast ---------- */
-.k-scrim {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 48px 24px;
-    background: var(--k-scrim);
-    border-radius: 12px;
-}
 .k-dialog {
     display: flex;
     flex-direction: column;
@@ -2163,11 +2012,6 @@
     white-space: nowrap;
 }
 /* The Overview's GroupChain: relay to group to servers */
-.k-chain {
-    display: flex;
-    align-items: center;
-    min-width: 0;
-}
 .k-chain__node {
     display: flex;
     align-items: center;
@@ -2266,112 +2110,6 @@
 .k-savebar__text {
     margin-right: auto;
     color: var(--mz-text-dim);
-}
-
-/* ---------- 23 · Canvas furniture (artboards only, not the product) ---------- */
-.k-board {
-    min-height: 100%;
-    padding: 48px 48px 96px;
-}
-.k-board__head {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    max-width: 880px;
-    margin-bottom: 40px;
-}
-.k-board__eyebrow {
-    font-size: 12px;
-    line-height: 16px;
-    font-weight: 500;
-    color: var(--mz-text-muted);
-}
-.k-board__title {
-    font-size: 24px;
-    line-height: 32px;
-    font-weight: 600;
-    letter-spacing: -0.01em;
-}
-.k-board__lede {
-    font-size: 14px;
-    line-height: 22px;
-    color: var(--mz-text-dim);
-}
-.k-points {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 8px;
-}
-.k-point {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    height: 24px;
-    padding: 0 8px;
-    border-radius: 6px;
-    background: var(--k-hover);
-    font-size: 12px;
-    color: var(--mz-text-dim);
-}
-.k-point b {
-    font-weight: 600;
-    color: var(--mz-primary-text);
-}
-.k-group {
-    margin-top: 56px;
-}
-.k-group__title {
-    display: flex;
-    align-items: baseline;
-    gap: 12px;
-    padding-bottom: 12px;
-    margin-bottom: 24px;
-    border-bottom: 1px solid var(--k-divider);
-    font-size: 18px;
-    line-height: 24px;
-    font-weight: 600;
-}
-.k-group__title span {
-    font-size: 13px;
-    font-weight: 400;
-    color: var(--mz-text-muted);
-}
-.k-spec {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    min-width: 0;
-}
-.k-spec__head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 4px 12px;
-}
-.k-anno {
-    font-family: var(--k-mono);
-    font-size: 12px;
-    line-height: 16px;
-    font-weight: 500;
-    color: var(--mz-primary-text);
-}
-.k-anno--dont {
-    color: var(--mz-danger-text);
-}
-.k-anno__map {
-    font-size: 12px;
-    line-height: 16px;
-    color: var(--mz-text-muted);
-}
-.k-anno__map b {
-    font-weight: 500;
-    color: var(--mz-text-dim);
-}
-.k-state {
-    font-size: 12px;
-    line-height: 16px;
-    color: var(--mz-text-muted);
 }
 
 /* ---------- 24 · The manager: fonts, light theme, @morze/ui underneath ---------- */

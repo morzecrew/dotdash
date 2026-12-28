@@ -74,10 +74,10 @@ export function sentence(m: Machine, all: Machine[]): string {
     return m.acme_dns ? s.acme(m.acme_dns.zone) : ''
 }
 
-export type Trouble = {tone: 'warn' | 'bad'; line: string; then?: string}
+type Trouble = {tone: 'warn' | 'bad'; line: string; then?: string}
 
 /** What is wrong with it, worst first, for the header: each a tone and a line; never what its Health tile says. */
-export function troubles(m: Machine): Trouble[] {
+function troubles(m: Machine): Trouble[] {
     const h = p.header
     const out: Trouble[] = []
     if (m.burnt) out.push({tone: 'bad', line: h.burnt, then: h.outOfLinks})

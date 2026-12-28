@@ -1,3 +1,4 @@
+import {noop} from '@tanstack/react-query'
 import {createFileRoute} from '@tanstack/react-router'
 
 import {cleanIpQuery} from '@/features/cleanip/api'
@@ -6,9 +7,9 @@ import {AdvancedSettings} from '@/features/network/NetworkSettings'
 
 export const Route = createFileRoute('/_app/settings/advanced')({
     loader: ({context: {queryClient}}) => {
-        void queryClient.prefetchQuery(hintQuery)
-        void queryClient.prefetchQuery(cleanIpQuery)
-        return queryClient.ensureQueryData(networkQuery)
+        void queryClient.query(hintQuery).catch(noop)
+        void queryClient.query(cleanIpQuery).catch(noop)
+        return queryClient.query({...networkQuery, staleTime: 'static'})
     },
     component: AdvancedSettings,
 })

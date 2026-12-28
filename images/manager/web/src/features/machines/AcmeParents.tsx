@@ -20,7 +20,7 @@ const a = en.machines.overview.parents
 
 type Parent = Schemas['ParentView']
 
-export const parentsQuery = queryOptions({
+const parentsQuery = queryOptions({
     queryKey: ['acme-dns-parents'],
     queryFn: () => unwrap(api.GET('/api/acme-dns/parents')),
 })

@@ -31,7 +31,7 @@ from ..adapters.morzer import Authority
 from ..app import acme, activity, apply, checks, diagnostics, draft, hint, through, views
 from ..app.aggregate import CHAT, CLEANIP_KEY, IPAPI_KEY, PARENT, RESOLVER, TOKEN, Activity, Aggregate, Deployment, Dismissal, Registration, Rollout
 from ..core import join, keys
-from ..core.roster import device
+from ..core.roster import NAME, device
 from ..app.apply import Preview, Sent
 from ..app.backups import Outcome, reason, taken
 from ..app.cleanip import IpsView
@@ -175,9 +175,9 @@ HISTORY_POINTS = 300
 @router.get("/history")
 async def get_history(
         request: Request,
-        machine: Annotated[str, Query(pattern=r"^[a-z0-9][a-z0-9-]{0,31}$")],
+        machine: Annotated[str, Query(pattern=f"^{NAME}$")],
         group: Annotated[str | None, Query(pattern=r"^[a-z][a-z0-9]{0,15}$")] = None,
-        canary: Annotated[str | None, Query(pattern=r"^[a-z0-9][a-z0-9-]{0,31}$")] = None,
+        canary: Annotated[str | None, Query(pattern=f"^{NAME}$")] = None,
         span: Annotated[int, Query(ge=HOUR, le=HOURS)] = DAY,
         step: Annotated[int | None, Query(ge=60, le=DAY)] = None) -> views.HistoryView:
     """A machine's history over the last span seconds, by step (by default the

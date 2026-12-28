@@ -5,7 +5,7 @@ import type {Machine} from './api'
 
 const t = en.machines
 
-export type Verdict = 'ok' | 'busy' | 'warn' | 'bad' | 'idle'
+type Verdict = 'ok' | 'busy' | 'warn' | 'bad' | 'idle'
 
 /** Certificates closer to their end than this are amber, as the design has it. */
 export const CERT_WARN = 14
@@ -34,7 +34,7 @@ export function verdict(m: Machine): Verdict {
 export const busyWord = (m?: Machine) => (m?.busy ? (t.health.busy[m.busy] ?? t.health.busyOther) : null)
 
 /** Whether its own row has it out: down, gone quiet, or mid-update. */
-export const isOut = (m?: Machine) => !!m && (!!m.busy || m.down || !!m.stale)
+const isOut = (m?: Machine) => !!m && (!!m.busy || m.down || !!m.stale)
 
 /**
  * The servers a relay's leg to a group waits for: the group's, while the leg is down and every one of them is itself
@@ -69,7 +69,7 @@ export function documentLine(m: Machine, now?: number, short = false): string {
 }
 
 /** "2 min", "90 s", "1 h": a sync interval. */
-export function every(seconds: number): string {
+function every(seconds: number): string {
     if (seconds < 120) return `${seconds} s`
     if (seconds < 7200) return `${Math.round(seconds / 60)} min`
     return `${Math.round(seconds / 3600)} h`
@@ -93,7 +93,7 @@ export function agoParts(at: number, now = Date.now() / 1000): [number, string] 
 export const agoText = (at: number, now?: number) => agoParts(at, now).join(' ')
 
 /** Its health: a tone, a word, the line under it, and what that line's tooltip says where it has one. */
-export type Health = {tone: 'ok' | 'warn' | 'bad' | 'info' | 'unknown'; word: string; detail?: string; tip?: string}
+type Health = {tone: 'ok' | 'warn' | 'bad' | 'info' | 'unknown'; word: string; detail?: string; tip?: string}
 
 /**
  * Its health in a word, for the list's cell and the page's tile: plain when well; the worst of what is wrong

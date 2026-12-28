@@ -51,7 +51,7 @@ const nameOf = (id: string) => id.slice(0, id.lastIndexOf('@'))
 const groupOf = (id: string) => id.slice(id.lastIndexOf('@') + 1)
 
 /** Why the last submit failed, under the form, in the kit's danger wash. */
-export function Refused({error}: {error: unknown}) {
+function Refused({error}: {error: unknown}) {
     if (!error || (error instanceof Error && error.name === 'StepUpCancelled')) return null
     return (
         <div

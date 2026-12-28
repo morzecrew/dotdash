@@ -5,6 +5,6 @@ import {CdnsPage, readSearch} from '@/features/cdns/CdnsPage'
 
 export const Route = createFileRoute('/_app/cdns/')({
     validateSearch: readSearch,
-    loader: ({context: {queryClient}}) => queryClient.ensureQueryData(cdnsQuery),
+    loader: ({context: {queryClient}}) => queryClient.query({...cdnsQuery, staleTime: 'static'}),
     component: CdnsPage,
 })

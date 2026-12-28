@@ -25,7 +25,6 @@ import {
     ChevronDown,
     CircleArrowUp,
     CircleX,
-    Copy,
     CopyPlus,
     Download,
     ExternalLink,
@@ -130,7 +129,7 @@ export function useTickets() {
 }
 
 /** Whether a ticket's machine has done what its action asks: joined with its facts in, or released. */
-export const settled = (action: TicketRequest['action'], machine: Machine | undefined) =>
+const settled = (action: TicketRequest['action'], machine: Machine | undefined) =>
     action === 'release'
         ? machine !== undefined && !machine.joined
         : !!machine?.joined && (machine.kind === 'app' || machine.facts_at != null)
@@ -538,25 +537,8 @@ export function TakeOverDialog({choices, from}: {choices: Choices; from?: Handed
     )
 }
 
-/** A command for the operator's terminal, copied with a button. */
-export function Command({text}: {text: string}) {
-    return (
-        <div className='flex items-center gap-2 rounded-lg bg-(--mz-well) py-1.5 pr-1.5 pl-3'>
-            <code className='min-w-0 flex-1 font-mono text-xs break-all'>{text}</code>
-            <UiButton
-                variant='ghost'
-                size='icon-sm'
-                aria-label={`${en.common.copy}: ${text}`}
-                onClick={() => void navigator.clipboard.writeText(text).then(() => toast({title: en.common.copied}))}
-            >
-                <Copy />
-            </UiButton>
-        </div>
-    )
-}
-
 export const SYNC_NOW = 'sudo morzer sync now'
-export const SYNC_INTERVAL = 'sudo morzer config set sync.interval=2m'
+const SYNC_INTERVAL = 'sudo morzer config set sync.interval=2m'
 
 type Action = 'install' | 'takeover' | 'update' | 'release' | 'sync' | 'remove' | 'like'
 

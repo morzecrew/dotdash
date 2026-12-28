@@ -33,7 +33,7 @@ export const exitMeta = (s: Server) =>
     s.exit_check ? t.read(ago(s.exit_check.at)) : s.exit_score ? t.askedByServer : undefined
 
 /** The one figure: CleanIP's purity score, else proxycheck's risk, in its tone, the grade in its tooltip. */
-export function Score({server, className}: {server: Server; className?: string}) {
+function Score({server, className}: {server: Server; className?: string}) {
     const f = figure(server)
     if (!f) return null
     return (
@@ -181,7 +181,7 @@ export function Owner({server}: {server: Server}) {
 }
 
 /** Looks like, origin and network as terms with their tooltips, each a word. */
-export function Facts({server}: {server: Server}) {
+function Facts({server}: {server: Server}) {
     const f = facts(server)
     const items = [
         f.looks && {label: t.looks, tip: t.looksTip, value: f.looks, warn: f.looksWarn},

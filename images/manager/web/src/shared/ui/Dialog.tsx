@@ -1,6 +1,6 @@
 import {cn, Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger} from '@morze/ui'
 import {Info, X, type LucideIcon} from 'lucide-react'
-import type {FormEvent, ReactNode} from 'react'
+import type {SubmitEvent, ReactNode} from 'react'
 
 import {en} from '@/shared/i18n/en'
 
@@ -27,7 +27,7 @@ type FrameProps<T extends string> = Open & {
     /** The note's icon, Info by default: a file's for a download's name and size. */
     noteIcon?: LucideIcon
     /** Makes body and foot one form: Enter submits it. */
-    onSubmit?: (e: FormEvent<HTMLFormElement>) => void
+    onSubmit?: (e: SubmitEvent<HTMLFormElement>) => void
     /** Side tabs, for a kind with many fields: the body shows the tab the caller picks. */
     tabs?: {items: TabItem<T>[]; value: T; onChange: (value: T) => void}
     className?: string

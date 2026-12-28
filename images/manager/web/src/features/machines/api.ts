@@ -72,8 +72,6 @@ export const renameMachine = (name: string, body: Schemas['MachineRename']) =>
 export const makeTicket = (name: string, body: TicketRequest) =>
     unwrap(api.POST('/api/machines/{name}/tickets', {params: {path: {name}}, body}))
 
-export type TicketState = Schemas['TicketState']
-
 /** Where a ticket is: the dialog polls it until its output is in, it expires, or it is cancelled. */
 export const ticketQuery = (ref: string) =>
     queryOptions({

@@ -28,7 +28,7 @@ const c = t.cols
 const m = en.machines
 
 /** The list's filters, in the URL, as the Machines page's: back from a CDN's page lands where it was. */
-export type CdnsSearch = {q?: string; attention?: true}
+type CdnsSearch = {q?: string; attention?: true}
 
 export function readSearch(s: Record<string, unknown>): CdnsSearch {
     return {q: typeof s.q === 'string' && s.q ? s.q : undefined, attention: s.attention === true || undefined}

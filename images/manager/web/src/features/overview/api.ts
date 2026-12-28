@@ -3,7 +3,6 @@ import {keepPreviousData, queryOptions} from '@tanstack/react-query'
 import {api, unwrap, type Schemas} from '@/shared/api/client'
 
 export type Activity = Schemas['Activity']
-export type FleetHistory = Schemas['FleetHistory']
 
 /** What happened to the network, newest first: deployments, snapshots, Verify, renames, checks changing state. */
 export const activityQuery = queryOptions({

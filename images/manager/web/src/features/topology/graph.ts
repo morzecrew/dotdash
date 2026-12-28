@@ -53,7 +53,7 @@ export type GraphEdge = {
 export type Positioned = GraphNode & {x: number; y: number; width: number; height: number}
 
 /** Which parts to draw: some groups' chains or all, and the canaries, upstream lines and CDNs beside the machines. */
-export type Layers = {groups?: string[]; canaries?: boolean; upstreams?: boolean; cdns?: boolean}
+type Layers = {groups?: string[]; canaries?: boolean; upstreams?: boolean; cdns?: boolean}
 
 export type Machines = Map<string, Machine>
 

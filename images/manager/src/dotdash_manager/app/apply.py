@@ -174,9 +174,10 @@ def verdicts(roster: Network, facts: dict, o: Observed) -> tuple[set[str], dict,
 def documents(c: Copy, facts: dict, o: Observed, ceiling: int = health.RUNNING,
               registrations: dict[str, Registration] | None = None) -> tuple[dict, list[str], list[str]]:
     out, off, stands, split, hidden, said = verdicts(c.roster, facts, o)
+    takes = takes_relay_cdns(c.roster, o.rows)
     docs, waiting = render(c.roster, c.state(o.split), facts, out, off, stands, split,
-                           health.failing(c.roster, o.health, o.rows, ceiling), hidden, takes_name(c.roster, o.rows),
-                           takes_cdn_names(c.roster, o.rows), takes_relay_cdns(c.roster, o.rows),
+                           health.failing(c.roster, o.health, o.rows, ceiling), hidden, takes,
+                           takes_cdn_names(c.roster, o.rows), takes,
                            takes_relay_fronts(c.roster, o.rows))
     # The relays go in the parameter too only for a server that may read it
     # alone (render): one whose fleet row says 0.21 or later reads the secret,
@@ -291,16 +292,10 @@ def reads_relays_secret(row: dict | None) -> bool:
     return at_least((row or {}).get("version"), (0, 21))
 
 
-def takes_name(roster: Network, rows: dict) -> set[str]:
-    """The relays whose fleet row's release is 0.28 or later, which lets a
-    document set its name (render): an older one refuses such a document whole."""
-    return {r.name for r in roster.relay if at_least((rows.get(r.name) or {}).get("version"), (0, 28))}
-
-
 def takes_relay_cdns(roster: Network, rows: dict) -> set[str]:
     """The relays whose fleet row's release is 0.28 or later, which let a
-    document set cdn_hosts and http_origin_from (render): an older one refuses
-    such a document whole, and keeps its own."""
+    document set name, cdn_hosts and http_origin_from (render): an older one
+    refuses such a document whole, and keeps its own."""
     return {r.name for r in roster.relay if at_least((rows.get(r.name) or {}).get("version"), (0, 28))}
 
 
@@ -317,10 +312,16 @@ def takes_cdn_names(roster: Network, rows: dict) -> set[str]:
     return {s.name for s in roster.server if at_least((rows.get(s.name) or {}).get("version"), (0, 28))}
 
 
+def minor(version: str | None) -> tuple[int, int] | None:
+    """The minor a version a fleet row gives is of, a prerelease's too; None without one."""
+    m = re.match(r"(\d+)\.(\d+)\.", version or "")
+    return (int(m[1]), int(m[2])) if m else None
+
+
 def at_least(version: str | None, want: tuple[int, int]) -> bool:
     """Whether a version a fleet row gives is want or later; False without one."""
-    m = re.match(r"(\d+)\.(\d+)\.", version or "")
-    return bool(m) and (int(m[1]), int(m[2])) >= want
+    v = minor(version)
+    return v is not None and v >= want
 
 
 def last(o: Observed, m: Machine) -> Published | None:

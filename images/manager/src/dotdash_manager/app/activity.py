@@ -49,7 +49,7 @@ def timeline(o: Observed, machines: list[Machine], now: int) -> list[Activity]:
     # A stopped rollout's documents are its stopped line's (app.rollout): one line for one event.
     sent = [deployment(d) for d in o.deployments if (d.cause, d.reason) != ("rollout", "stopped")]
     # Each kept oldest first: reversed, lines of one second stay newest first.
-    lines = sorted([*o.activity, *sent][::-1], key=lambda a: a.at, reverse=True)  # noqa: C415
+    lines = sorted([*o.activity, *sent][::-1], key=lambda a: a.at, reverse=True)
     return [a.model_copy(update={"machines": list(dict.fromkeys(map(now_named, a.machines)))})
             for a in lines if a.at > now - DAYS * DAY][:KEEP]
 
