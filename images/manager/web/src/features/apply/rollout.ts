@@ -17,7 +17,7 @@ export type Row = {
     at: number | null
 }
 
-export type Rollout = {
+type Rollout = {
     rows: Row[]
     /** Of the documents that went out, how many a machine has taken or refused. */
     done: number

@@ -11,7 +11,7 @@ export const statusQuery = queryOptions({
 })
 
 /** The vault's state as the route guards read it: fresh on every navigation that asks. */
-export const fetchStatus = (queryClient: QueryClient) => queryClient.fetchQuery({...statusQuery, staleTime: 2_000})
+export const fetchStatus = (queryClient: QueryClient) => queryClient.query({...statusQuery, staleTime: 2_000})
 
 export const setup = (code: string, passphrase: string) => unwrap(api.POST('/api/setup', {body: {code, passphrase}}))
 

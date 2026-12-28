@@ -224,14 +224,19 @@ def fetch(repo: str, seen: dict[str, ReleaseInfo], ref: str = CHANNEL, registry:
     return got
 
 
+def patch(text: str | None) -> tuple[int, int, int] | None:
+    """A release's version, to compare; None for a prerelease, a channel or none."""
+    m = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", text or "")
+    return (int(m[1]), int(m[2]), int(m[3])) if m else None
+
+
 def latest_patches(tags: Iterable[str], minors: int | None = MINORS) -> list[str]:
     """Of a repository's tags, each minor's newest release, the last minors
     of them (every one: None), newest first: prereleases, dev builds and
     channels left out."""
     best: dict[tuple[int, int], tuple[int, int, int]] = {}
     for t in tags:
-        if m := re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", str(t)):
-            v = (int(m[1]), int(m[2]), int(m[3]))
+        if v := patch(str(t)):
             best[v[:2]] = max(best.get(v[:2], v), v)
     return [".".join(map(str, best[k])) for k in sorted(best, reverse=True)[:minors]]
 

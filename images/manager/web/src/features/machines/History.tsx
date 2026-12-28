@@ -57,7 +57,7 @@ export type Item = {
     target?: string
 }
 
-export type Section = {key: string; title: string; meta?: string; items: Item[] | null; empty?: string}
+type Section = {key: string; title: string; meta?: string; items: Item[] | null; empty?: string}
 
 /** The range's rename, the newest, where its time is known and falls in it. */
 export function renameIn(h: History | undefined, start: number, end: number) {

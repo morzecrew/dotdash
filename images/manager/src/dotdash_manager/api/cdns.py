@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field
 from ..adapters.history import DAY, HOUR, HOURS
 from ..app import draft, views
 from ..app.aggregate import Aggregate
+from ..core.roster import NAME
 from .auth import require_recent_auth
 from .network import edit, former, history, network_of
 
@@ -179,7 +180,7 @@ def cdn_checklist(i: CdnId, request: Request) -> views.CdnChecklist:
 
 @router.get("/cdns/{i}/history")
 async def cdn_history(i: CdnId, request: Request,
-                      canary: Annotated[str | None, Query(pattern=r"^[a-z0-9][a-z0-9-]{0,31}$")] = None,
+                      canary: Annotated[str | None, Query(pattern=f"^{NAME}$")] = None,
                       span: Annotated[int, Query(ge=HOUR, le=HOURS)] = DAY,
                       step: Annotated[int | None, Query(ge=60, le=DAY)] = None) -> views.HistoryView:
     """Its hosts' readings, cdn/<host> 1 through and 0 not, every canary's

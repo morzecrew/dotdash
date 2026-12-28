@@ -6,6 +6,9 @@ import {UpdatesSettings} from '@/features/network/NetworkSettings'
 
 export const Route = createFileRoute('/_app/settings/updates')({
     loader: ({context: {queryClient}}) =>
-        Promise.all([queryClient.ensureQueryData(networkQuery), queryClient.ensureQueryData(machinesQuery)]),
+        Promise.all([
+            queryClient.query({...networkQuery, staleTime: 'static'}),
+            queryClient.query({...machinesQuery, staleTime: 'static'}),
+        ]),
     component: UpdatesSettings,
 })

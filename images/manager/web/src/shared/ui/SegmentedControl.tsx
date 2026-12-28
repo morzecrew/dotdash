@@ -1,7 +1,7 @@
 import {cn} from '@morze/ui'
 import type {ReactNode} from 'react'
 
-export type Segment<T extends string> = {value: T; label: ReactNode; count?: number}
+type Segment<T extends string> = {value: T; label: ReactNode; count?: number}
 
 type Props<T extends string> = {
     value: T

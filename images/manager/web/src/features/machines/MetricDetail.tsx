@@ -115,7 +115,7 @@ function quantile(values: number[], q: number) {
 
 type Format = (v: number | null) => ReactNode
 
-export const fig = (v: number | null, unit?: string): ReactNode =>
+const fig = (v: number | null, unit?: string): ReactNode =>
     v == null ? (
         en.common.none
     ) : (
@@ -533,7 +533,7 @@ const W = 1000
 const H = 300
 
 /** The plot: grid, lines (a fade under one alone), gaps hatched, the rename marked, a crosshair with its readout. */
-export function Plot({
+function Plot({
     chart: c,
     history,
     family,

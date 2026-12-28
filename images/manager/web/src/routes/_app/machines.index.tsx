@@ -5,6 +5,6 @@ import {MachinesPage, readSearch} from '@/features/machines/MachinesPage'
 
 export const Route = createFileRoute('/_app/machines/')({
     validateSearch: readSearch,
-    loader: ({context: {queryClient}}) => queryClient.ensureQueryData(machinesQuery),
+    loader: ({context: {queryClient}}) => queryClient.query({...machinesQuery, staleTime: 'static'}),
     component: MachinesPage,
 })

@@ -54,7 +54,7 @@ export type Part = 'general' | 'links' | 'release' | 'credential'
 
 const LINKS = ['server_link', 'off', 'cdn_only', 'via', 'via_link', 'via_fingerprint']
 /** The tab a setting is under. */
-export const partOf = (key: string): Part => (key === 'release' ? 'release' : LINKS.includes(key) ? 'links' : 'general')
+const partOf = (key: string): Part => (key === 'release' ? 'release' : LINKS.includes(key) ? 'links' : 'general')
 
 /** The tabs with something changed: each setting edited that differs from before, and a credential typed. */
 export function changedParts(before: Settings, after: Settings | null, credentials: string): Set<Part> {

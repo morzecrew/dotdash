@@ -26,7 +26,7 @@ export function cdnNamer(machines: Iterable<Machine>): (host: string) => string 
 export const useCdnName = () => cdnNamer(useQuery(machinesQuery).data ?? [])
 
 /** A CDN as the hosts' index has it: its key (its id, or the one host its relay reports alone), name and machine. */
-export type CdnEntry = {
+type CdnEntry = {
     key: string
     id: string | null
     name: string

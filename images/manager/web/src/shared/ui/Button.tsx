@@ -1,7 +1,7 @@
 import {cn} from '@morze/ui'
 import type {ComponentProps} from 'react'
 
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'danger-solid' | 'link'
+type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'danger-solid' | 'link'
 
 type Look = {variant?: ButtonVariant; size?: 'sm'; icon?: boolean; className?: string}
 

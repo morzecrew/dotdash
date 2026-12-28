@@ -1,5 +1,5 @@
 # dotdash-manager: the service, its built web UI, and the morzer and age it
-# runs, on a slim Python 3.13 (forze's floor). Every base is pinned by digest.
+# runs, on a slim Python 3.15. Every base is pinned by digest.
 # Built from manager/ (the context) by the manager-release workflow on a
 # release tag, and by the manager workflow's image job on a pull request.
 #

@@ -61,7 +61,7 @@ export function readingsOf(m: Machine, all: Machine[]) {
 }
 
 /** A path in one reading, as the matrix shows it: through with its time, blocked, frozen, or unread. */
-export type Cell = {state: 'through' | 'blocked' | 'frozen' | 'none'; ms?: number; first?: number; note?: string}
+type Cell = {state: 'through' | 'blocked' | 'frozen' | 'none'; ms?: number; first?: number; note?: string}
 
 export function cell(r: Reading, path: string): Cell {
     const ok = r.paths?.[path]

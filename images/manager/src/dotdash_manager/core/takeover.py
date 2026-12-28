@@ -40,7 +40,7 @@ from .. import Refused
 from .cdns import made_id
 from .keys import SHARED_KEYS, at_relay, new_id, public_key, xray_id
 from .render import flags_line
-from .roster import CDN_HOST, COVER_APPS, PRODUCTS, check_edge, device
+from .roster import CDN_HOST, COVER_APPS, NAME, PRODUCTS, check_edge, device
 
 BEGIN, END = "dotdash-read", "dotdash-read-end"
 # Each bundle's managed lists (manifest.yaml), the names a takeover reads.
@@ -206,7 +206,7 @@ def clients(text: str) -> tuple[dict[str, str], int, set[str]]:
             raise Refused("a line of the server's vless_clients does not start with a UUID") from None
         if len(fields) < 2:
             unnamed += 1
-        elif not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,31}", fields[1]):
+        elif not re.fullmatch(NAME, fields[1]):
             raise Refused(f"the server's vless_clients names {fields[1]!r}, which is not a name the draft can hold")
         elif fields[1] in ids:
             raise Refused(f"the server's vless_clients names {fields[1]} twice")

@@ -36,7 +36,7 @@ export function axis(max: number) {
     return {domain, ticks}
 }
 
-export type Seg = {kind: 'hop' | 'leg' | 'up' | 'rest'; ms: number; about: boolean}
+type Seg = {kind: 'hop' | 'leg' | 'up' | 'rest'; ms: number; about: boolean}
 
 /** The round trip's parts as the bar draws them, with the rest where every part was measured and they fall short. */
 export function segments(v: Split): Seg[] {
@@ -54,7 +54,7 @@ export const partsSum = (v: Split) => (v.hop?.ms ?? 0) + (v.leg?.ms ?? 0) + (v.u
 /** Who the hop reaches: the relay, or past a relay with no leg reported the server, or the server itself. */
 export const entryOf = (v: Split) => (v.relay && v.leg ? v.relay : (v.server ?? v.target))
 
-export type Line = {tone?: 'warn' | 'clock'; head: string; more?: string}
+type Line = {tone?: 'warn' | 'clock'; head: string; more?: string}
 
 /**
  * What stands out, at most two lines, first match first: past the slow line, leading with the part most of it;

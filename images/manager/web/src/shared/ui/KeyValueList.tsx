@@ -1,7 +1,7 @@
 import {cn} from '@morze/ui'
 import {Fragment, type ReactNode} from 'react'
 
-export type KeyValue = {label: string; value: ReactNode}
+type KeyValue = {label: string; value: ReactNode}
 
 /**
  * Facts as label and value, only those given: the caller leaves out every default, so `false`, null and undefined

@@ -1,8 +1,6 @@
 /** Every string the UI shows. The kit's own strings are its English defaults. */
 export const en = {
     product: 'dotdash',
-    productSub: 'manager',
-    bootstrapFailed: 'The manager could not start its UI. Reload the page.',
 
     common: {
         cancel: 'Cancel',
@@ -512,7 +510,6 @@ export const en = {
         makeTicket: 'Make the ticket',
         updateTo: (version: string) => `Update to ${version}`,
         updateTitle: (name: string, version: string) => `Update ${name} to ${version}`,
-        ownCredential: 'Has its own credential',
         edit: 'Edit',
         actionsFor: (name: string) => `Actions for ${name}`,
         onTheMachine: 'On the machine · a command for your terminal',
@@ -1996,7 +1993,6 @@ export const en = {
             acmeMeta: (when: string | null) => (when ? `as the manager found it ${when}` : 'not looked at yet'),
             zone: 'Zone',
             nameserver: 'Nameserver',
-            apiUrl: 'API',
             token: 'Register token',
             tokenHeld: 'held',
             tokenWaits: 'waits for its document',

@@ -37,7 +37,9 @@ def _matching(pattern: str, says: str):
     return AfterValidator(check)
 
 
-Name = Annotated[str, _matching(r"[a-z0-9][a-z0-9-]{0,31}", "not 1 to 32 lowercase letters, digits and dashes")]
+# A device's or machine's name.
+NAME = r"[a-z0-9][a-z0-9-]{0,31}"
+Name = Annotated[str, _matching(NAME, "not 1 to 32 lowercase letters, digits and dashes")]
 # A server group's name, as the image takes it: its servers' name parameter,
 # its Xray tag prefix on every relay and the @ suffix of its devices there.
 GroupName = Annotated[str, _matching(r"[a-z][a-z0-9]{0,15}", "not 1 to 16 lowercase letters and digits, starting with a letter")]

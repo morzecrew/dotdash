@@ -7,7 +7,7 @@ import {en} from '@/shared/i18n/en'
  * to be. One figure: CleanIP's score, else proxycheck's risk.
  */
 type Server = Schemas['ServerNode']
-export type Tone = 'warn' | 'bad' | undefined
+type Tone = 'warn' | 'bad' | undefined
 
 const t = en.exit
 
@@ -16,7 +16,7 @@ export const gradeTone = (grade?: string | null): Tone =>
     grade?.startsWith('C') ? 'warn' : grade && /^[DF]/.test(grade) ? 'bad' : undefined
 
 /** proxycheck's risk, as the score it stands in for: amber over 25, red over 50. */
-export const riskTone = (risk: number): Tone => (risk > 50 ? 'bad' : risk > 25 ? 'warn' : undefined)
+const riskTone = (risk: number): Tone => (risk > 50 ? 'bad' : risk > 25 ? 'warn' : undefined)
 
 /** The exit's one figure: CleanIP's purity score, else proxycheck's risk; null when neither has a word. */
 export function figure(s: Server): {label: string; value: number; tone: Tone; tip: string} | null {
@@ -39,7 +39,7 @@ export function exitTitle(s: Server): string | null {
 }
 
 /** Lines in their order: the group's -0 first, then -b1, -b2…, IPv6 lines last. */
-export const lineOrder = (a: string, b: string) => {
+const lineOrder = (a: string, b: string) => {
     const rank = (tag: string) => (tag.startsWith('ipv6') ? 2 : /-b\d+$/.test(tag) ? 1 : 0)
     const n = (tag: string) => Number(/-b(\d+)$/.exec(tag)?.[1] ?? 0)
     return rank(a) - rank(b) || n(a) - n(b) || a.localeCompare(b)
@@ -81,8 +81,8 @@ export function owner(s: Server): {name: string | null; hostname: string | null}
     return {name: name || null, hostname: s.exit_ipapi?.hostname ?? null}
 }
 
-export type Source = 'cleanip' | 'proxycheck' | 'ipapi'
-export type Flag = 'vpn' | 'proxy' | 'tor' | 'abuser'
+type Source = 'cleanip' | 'proxycheck' | 'ipapi'
+type Flag = 'vpn' | 'proxy' | 'tor' | 'abuser'
 export const FLAGS: Flag[] = ['vpn', 'proxy', 'tor', 'abuser']
 /** One source's word: yes, no, or null where it doesn't check it. */
 type Word = boolean | null

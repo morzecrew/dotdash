@@ -1,5 +1,5 @@
 import {cn} from '@morze/ui'
-import {CircleHelp, CircleX, Info, TriangleAlert, X, type LucideIcon} from 'lucide-react'
+import {CircleHelp, CircleX, Info, TriangleAlert, type LucideIcon} from 'lucide-react'
 import type {ComponentProps, ReactNode} from 'react'
 
 /** ok is the quiet default; the others are the exceptions colour is for. */
@@ -67,51 +67,5 @@ export function Tag({tone, className, ...props}: TagProps) {
             className={cn('k-tag', tone && `k-tag--${tone}`, className)}
             {...props}
         />
-    )
-}
-
-type ChipProps = {
-    active?: boolean
-    icon?: LucideIcon
-    /** Makes it a removable chip: a filter that is on, a machine watched. */
-    onRemove?: () => void
-    removeLabel?: string
-    onClick?: () => void
-    className?: string
-    children: ReactNode
-}
-
-/** A filter or a picked item, round. Toggles with onClick, or goes with its × when onRemove is given. */
-export function Chip({active, icon: Icon, onRemove, removeLabel, onClick, className, children}: ChipProps) {
-    const body = (
-        <>
-            {Icon && <Icon className='k-icon k-icon--sm' />}
-            {children}
-        </>
-    )
-    const cls = cn('k-chip', active && 'is-active', className)
-    if (!onRemove)
-        return (
-            <button
-                type='button'
-                className={cls}
-                aria-pressed={onClick ? !!active : undefined}
-                onClick={onClick}
-            >
-                {body}
-            </button>
-        )
-    return (
-        <span className={cls}>
-            {body}
-            <button
-                type='button'
-                className='k-chip__x'
-                aria-label={removeLabel}
-                onClick={onRemove}
-            >
-                <X className='k-icon k-icon--sm' />
-            </button>
-        </span>
     )
 }

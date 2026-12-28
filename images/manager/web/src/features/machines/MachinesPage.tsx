@@ -34,7 +34,7 @@ type State = 'any' | 'attention' | 'update'
 
 /** The list's filters, in the URL: back from a machine's page lands where it was. `group`: the groups shown,
  * comma-separated; none for every group. */
-export type MachinesSearch = {kind?: Kind; q?: string; group?: string; attention?: true; update?: true}
+type MachinesSearch = {kind?: Kind; q?: string; group?: string; attention?: true; update?: true}
 
 export function readSearch(s: Record<string, unknown>): MachinesSearch {
     return {

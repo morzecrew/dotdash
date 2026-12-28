@@ -14,7 +14,7 @@ export const cdnLabel = (c: {name?: string | null; hosts: ({host: string} | stri
     return c.name ?? (first ? cdnDomain(typeof first === 'string' ? first : first.host) : t.unnamed)
 }
 
-export const FAILING: CdnState[] = ['down', 'off', 'below']
+const FAILING: CdnState[] = ['down', 'off', 'below']
 export const failing = (c: Cdn) => FAILING.includes(c.state)
 
 /** Its share through over the last day, in %, one decimal; null with nothing read. */
@@ -74,7 +74,7 @@ export function lastReading(seen: Cdn['seen'], now?: number): {text: string; bad
     return {text: t.reading.all(canaries.length, canaries.length, at ? agoText(at, now) : ''), bad: false}
 }
 
-export type Origin = {name: string; kind: 'relay' | 'server'; why?: string}
+type Origin = {name: string; kind: 'relay' | 'server'; why?: string}
 
 /**
  * What a CDN of a kind may be in front of: a relay or server, a door a relay alone. A relay not read yet, or one

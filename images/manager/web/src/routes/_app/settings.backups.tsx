@@ -4,6 +4,6 @@ import {backupsQuery} from '@/features/backups/api'
 import {BackupsSettings} from '@/features/backups/BackupsSettings'
 
 export const Route = createFileRoute('/_app/settings/backups')({
-    loader: ({context: {queryClient}}) => queryClient.ensureQueryData(backupsQuery),
+    loader: ({context: {queryClient}}) => queryClient.query({...backupsQuery, staleTime: 'static'}),
     component: BackupsSettings,
 })

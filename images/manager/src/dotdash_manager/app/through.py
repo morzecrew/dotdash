@@ -55,8 +55,7 @@ NONE = (-1, -1, -1)
 
 def _v(text: str | None) -> tuple[int, int, int]:
     """A release's version, to compare; NONE for hold, none or a prerelease."""
-    m = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", text or "")
-    return (int(m[1]), int(m[2]), int(m[3])) if m else NONE
+    return releases.patch(text) or NONE
 
 
 def newest(kind: str, channels: dict[str, Channel],
