@@ -16,6 +16,15 @@
 # firewalld anyway, and an SSH port guessed wrong would lock you out.
 set -euo pipefail
 
+say() { printf 'bootstrap: %s\n' "$*"; }
+die() {
+	printf 'bootstrap: %s\n' "$*" >&2
+	exit 1
+}
+
+# Ahead of the first `declare -A`, which a Mac's own bash 3.2 fails on.
+[ "$(uname -s)" = Linux ] || die "Debian or Ubuntu only. On a Mac, follow https://morzecrew.github.io/dotdash/latest/guides/client/mac/"
+
 # Renovate bumps MORZER_VERSION (renovate.json); SOPS_VERSION, MINISIGN_VERSION,
 # the installer's commit and their sums by hand.
 MORZER_VERSION=0.29.0
@@ -37,12 +46,6 @@ declare -A SOPS_SHA256=(
 MINISIGN_VERSION=0.12
 MINISIGN_SHA256=9a599b48ba6eb7b1e80f12f36b94ceca7c00b7a5173c95c3efc88d9822957e73
 declare -A MINISIGN_ARCH=([amd64]=x86_64 [arm64]=aarch64)
-
-say() { printf 'bootstrap: %s\n' "$*"; }
-die() {
-	printf 'bootstrap: %s\n' "$*" >&2
-	exit 1
-}
 
 volatile=false
 for a in "$@"; do

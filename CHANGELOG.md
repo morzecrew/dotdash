@@ -21,6 +21,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Server:** `client-config --check` no longer warns when `relay_flags` holds no `via=`.
 
+### Fixed
+
+- **`bootstrap.sh`** on a Mac stops with a pointer to the Mac guide, not `amd64: unbound variable`. It prepares Debian and Ubuntu machines only.
+
 ## [0.43.1] - 2026-12-26
 
 ### Fixed
